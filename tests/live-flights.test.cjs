@@ -1,0 +1,25 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const handler=require('../api/live-flights.js');
+const {validate,normalize,safeAction}=handler;
+const q={origin:'DXB',destination:'CAI',departure_date:'2027-01-20',return_date:'2027-01-26',currency:'AED',lang:'ar',adults:'2',children:'1',infants:'0',cabin:'3'};
+const s={airline:'Example Airline',flight_number:'XX 123',departure_airport:{id:'DXB',time:'2027-01-20 12:00'},arrival_airport:{id:'CAI',time:'2027-01-20 14:30'},duration:210};
+test('validate passengers, date, cabin and airport',()=>{
+ assert.equal(validate(q,'2026-12-26').adults,'2');
+ for(const override of [{destination:'DXB'},{departure_date:'2027-02-30'},{return_date:'2027-01-19'},{adults:'1',infants:'2'},{adults:'9',children:'1'},{cabin:'5'},{currency:'XXX'},{origin:'../'}])assert.equal(validate({...q,...override},'2026-12-26'),null);
+});
+test('roundtrip uses provider quote and token, not independent return price',()=>{
+ const data=normalize({best_flights:[{price:1250,flights:[s],departure_token:'abc='},{price:0,flights:[s],departure_token:'xyz'}]},q);
+ assert.equal(data.stage,'outbound');assert.equal(data.flights.length,1);assert.equal(data.flights[0].price,1250);assert.equal(data.flights[0].segments[0].arrive,s.arrival_airport.time);
+ const ret=normalize({other_flights:[{price:1488,flights:[s],booking_token:'xyz='}]},{...q,departure_token:'abc='});assert.equal(ret.stage,'return');assert.equal(ret.flights[0].price,1488);
+});
+test('booking options are actual provider amounts and safe actions only',()=>{
+ const t=normalize({booking_options:[{together:{book_with:'Agent A',price:1500,booking_request:{url:'https://www.google.com/travel/clk/f',post_data:'a=b'}}},{together:{book_with:'Agent B',price:1400,booking_request:{url:'javascript:alert(1)'}}},{separate_tickets:true,together:{book_with:'Agent C',price:1000}}]},{...q,booking_token:'xyz='});
+ assert.equal(t.options.length,2);assert.equal(t.options[0].action,null);assert.equal(t.options[1].action.post_data,'a=b');assert.equal(t.options[1].price,1500);
+ assert.equal(safeAction({url:'https://www.google.com.evil.test/travel/clk/f'}),null);
+});
+test('no data means no generated fares',()=>assert.deepEqual(normalize({},q).flights,[]));
+test('production disabled without provider calls',async()=>{
+ let status,body;const res={setHeader(){},status(n){status=n;return this;},json(j){body=j;return this;}};
+ const previous=process.env.VERCEL_ENV;process.env.VERCEL_ENV='production';
+ try{await handler({method:'GET',query:q},res);assert.equal(status,503);assert.equal(body.error,'preview_disabled');}finally{if(previous===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=previous;}
+});

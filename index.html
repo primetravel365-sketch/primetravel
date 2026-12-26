@@ -77,9 +77,9 @@
 </head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PrimeTravel365 | اكتشف العالم — قارن أسعار الطيران والفنادق</title>
+<meta name="robots" content="noindex, nofollow"><title>PrimeTravel365 V2 Preview | اكتشف العالم — قارن أسعار الطيران والفنادق</title>
 <meta name="description" content="PrimeTravel365 — منصة بحث ومقارنة أسعار رحلات الطيران والفنادق وقاعات الأعمال والمناسبات في الشرق الأوسط وحول العالم، بعدة لغات وعملات.">
-<meta name="robots" content="index, follow">
+
 <link rel="canonical" href="https://primetravel365.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="PrimeTravel365">
@@ -1668,7 +1668,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_IlLQB1I3LYfgtacPMrc9_w_7pC6m_ej';
 // آلية تحميل السكريبتات الطبيعية في المتصفح (بدون eval إطلاقًا)، ولا يوقف أي كود آخر بالصفحة أثناء الانتظار.
 let sb = null;
 let sbLoadFailed = false;
-function _sbInit(){
+function _sbInit(){ return; // Preview must not initialize the production Supabase client.
   if (window.supabase && typeof window.supabase.createClient === 'function') {
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -2827,7 +2827,7 @@ function buildTicker(){
     {a_ar:'الرياض',b_ar:'لندن',a_en:'Riyadh',b_en:'London',a_tr:'Riyad',b_tr:'Londra',a_fr:'Riyad',b_fr:'Londres',a_ur:'ریاض',b_ur:'لندن',p:2100},
     {a_ar:'جدة',b_ar:'باريس',a_en:'Jeddah',b_en:'Paris',a_tr:'Cidde',b_tr:'Paris',a_fr:'Djeddah',b_fr:'Paris',a_ur:'جدہ',b_ur:'پیرس',p:2350}
   ];
-  const item = r => `<span>${cityL(r,'a')} → ${cityL(r,'b')} <b class="price">${fmtPrice(r.p)}</b></span>`;
+  const item = r => `<span>${cityL(r,'a')} → ${cityL(r,'b')}</span>`;
   const html = routes.map(item).join('');
   document.getElementById('tickerTrack').innerHTML = html + html;
 }
@@ -2846,7 +2846,7 @@ function buildTicker(){
    أو الرصيد الشهري المجاني قرّب يخلص، البحث بيرجع تلقائيًا لعرض أسعار تقديرية (genHotels) مع
    التنويه البرتقالي المعتاد — بالظبط نفس أسلوب FlightAPI.io↔Duffel فى الطيران. راجع
    runHotelSearch() وfetchSerpApiHotels() تحت. لإيقاف الميزة بالكامل مرة تانية، رجّع القيمة دي false. */
-const HOTEL_SEARCH_ENABLED = true;
+const HOTEL_SEARCH_ENABLED = false;
 /* ============ حماية مؤقتة لرصيد FlightAPI.io المجاني — أُضيف 20 أغسطس 2026 ============
    الرصيد المجاني محدود (30 كريديت/شهر = ~15 بحث فقط)، والموقع لسه تحت التطوير والاختبار
    ومش جاهز لزوار خارجيين حقيقيين يستهلكوا الرصيد ده فى بحث تجريبي. لحد ما الاختبارات
@@ -3117,7 +3117,7 @@ async function fetchSerpApiHotels(cityQuery, checkin, checkout){
   }catch(_e){ return null; }
 }
 
-async function runHotelSearch(){
+async function runHotelSearch(){ showToast(currentLang==='ar'?'بحث الفنادق قيد التطوير':'Hotel search under development'); return;
   const destIdx = Number(document.getElementById('hotelDest').value);
   const dest = HOTEL_CITIES[destIdx];
   const checkin = document.getElementById('hotelCheckin').value;
@@ -3512,7 +3512,7 @@ let dealsData = [
   {dest_ar:'باريس، فرنسا', dest_en:'Paris, France', dest_tr:'Paris, Fransa', dest_fr:'Paris, France', dest_ur:'پیرس، فرانس', img:'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=400&q=60', old:2900, now:2350, badge:'19%-', active:true},
 ];
 function buildDeals(){
-  const live = dealsData.filter(d=>d.active);
+  const live = []; // Featured prices require verified offers.
   const card = d => `
     <div class="deal-card">
       <div class="deal-img"><img src="${d.img||DEFAULT_DEAL_IMG}" alt="" loading="lazy">${d.badge ? `<span class="deal-badge ${d.badge==='الأرخص'||d.badge==='cheapest'?'cheapest':''}">${d.badge==='الأرخص'||d.badge==='cheapest'?(currentLang==='ar'?'الأرخص':'Cheapest'):d.badge}</span>`:''}</div>
@@ -3523,7 +3523,7 @@ function buildDeals(){
       </div>
     </div>`;
   const html = live.map(card).join('');
-  document.getElementById('dealsTrack').innerHTML = html + html;
+  document.getElementById('dealsTrack').textContent = currentLang==='ar'?'لا تتوفر عروض مؤكدة حاليًا':'No verified featured fares at present';
   document.getElementById('dealsCount').textContent = live.length + (currentLang==='ar'?' وجهة مميزة':' featured destinations');
 }
 
@@ -3947,8 +3947,8 @@ function genFlights(seed, count){
   }
   return out.sort((a,b)=>a.price-b.price);
 }
-let outbound = genFlights('out-0-2', 6);
-let inbound = genFlights('in-0-2', 6);
+let outbound = [];
+let inbound = [];
 let selectedOut = null, selectedIn = null;
 let currentSort = 'recommended';
 
@@ -4716,7 +4716,7 @@ function aiAppendMessage(text, fromUser){
   const body = document.getElementById('aiChatBody');
   const row = document.createElement('div');
   row.style.cssText = fromUser ? 'display:flex; justify-content:flex-end; margin-top:8px;' : 'margin-top:8px;';
-  row.innerHTML = `<div class="bubble" style="${fromUser?'background:var(--card2); color:var(--text); border-radius:14px 14px 2px 14px;':''}">${text}</div>`;
+  const bubble = document.createElement("div"); bubble.className="bubble"; bubble.textContent=text; row.appendChild(bubble);
   body.appendChild(row);
   body.scrollTop = body.scrollHeight;
 }
@@ -4760,7 +4760,7 @@ function switchVideo(){
   }, 8000);
 }
 
-function goResults(){
+function goResults(){ showToast(currentLang==='ar'?'خدمة البحث غير مفعّلة':'Live preview unavailable'); return;
   const depValCheck = document.getElementById('depDate').value;
   const retValCheck = document.getElementById('retDate').value;
   // تحديث 19 أغسطس 2026: تاريخ العودة بقى فاضي افتراضيًا (الزائر يختاره بنفسه) — لازم نتأكد إنه
@@ -4979,7 +4979,7 @@ const CORP_DATA = {
     ]
   },
 };
-function openCorpModal(key){
+function openCorpModal(key){ showToast(currentLang==='ar'?'الخدمة قيد التطوير':'Service under development'); return;
   const data = CORP_DATA[key];
   if(!data) return;
   document.getElementById('corpModalTitle').textContent = data.title;
@@ -5422,7 +5422,7 @@ function updateTravelerUI(){
   // Uses a CSS class (not inline style) specifically because the mobile nav-link !important rule would
   // otherwise force it visible regardless of an inline style="display:none" — see the CSS comment next
   // to #openAdmin for why the class-based toggle is required here.
-  const isAdminAccount = loggedIn && currentTraveler.user_metadata?.is_admin === true;
+  const isAdminAccount = false; // No production administration in preview.
   document.getElementById('openAdmin').classList.toggle('show-admin-btn', isAdminAccount);
 }
 
@@ -5508,7 +5508,7 @@ if(window.location.hash && window.location.hash.includes('error=')){
    خادم Supabase داخل admin-login (بمفتاح service_role)، والمتصفح لا يستقبل سوى نجاح/فشل
    وتوكن جلسة موقّع عند النجاح. راجع ملفي supabase/functions/admin-login و rls_lockdown.sql. */
 const EDGE_FUNCTIONS_URL = SUPABASE_URL + '/functions/v1';
-async function callEdgeFunction(name, body){
+async function callEdgeFunction(name, body){ throw new Error('Admin disabled in preview');
   const res = await fetch(EDGE_FUNCTIONS_URL + '/' + name, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY },
@@ -6036,5 +6036,6 @@ function refreshHeroVideo(){
   if(el) el.onclick = closeAdminApp;
 });
 </script>
+<script src="/live-preview.js"></script>
 </body>
 </html>
