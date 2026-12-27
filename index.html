@@ -2974,9 +2974,10 @@ const HOTEL_PROVIDERS = [
         ? `https://ae.makemytrip.global/hotels/hotel-listing/?checkin=${_mmtDateFmt(ci)}&checkout=${_mmtDateFmt(co)}&locusId=${c.city}&locusType=city&city=${c.city}&country=${c.country}&searchText=${encodeURIComponent(city)}&roomStayQualifier=2e0e&reference=hotel&type=city&rsc=1e2e0e`
         : 'https://ae.makemytrip.global/hotels/';
       // Cuelinks Link Kit requires a publisher/channel ID. Restore affiliate wrapping only with an approved generated link.
+      // Generated 2026-12-27, India campaign only (not deployed as booking URL): https://linksredirect.com/?cid=312013&source=linkkit&url=https%3A%2F%2Fwww.makemytrip.com%2Fhotels
       return dest;
     },
-    commission:{real:false}, followUp:'Cuelinks: بانتظار تأكيد نطاق الإمارات ومعرّف القناة ورابط الإحالة المولّد'},
+    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: قناة الموقع موثقة؛ حملة الفنادق 3801 للهند فقط (75/112.50 INR للحجز)، ولا تدعم Deep Link؛ حملة الفنادق الدولية 4955 متوقفة. بانتظار موافقة الإمارات والروابط العميقة. الرابط الهندي المولّد غير مستخدم على الموقع.'},
   {name:'Trip.com', color:'#2a67f4',
     // 12 سبتمبر 2026: رابط بحث فندق حقيقي معبّى بالمدينة/التاريخ (لـ5 مدن مؤكدة: دبي، أبوظبي،
     // الشارقة، الرياض، إسطنبول) — نفس معرّفات تتبع العمولة الأصلية (Allianceid/SID) مضافة على الرابط.
@@ -3760,7 +3761,7 @@ const PARTNERS = [
       const itinerary=from+'-'+to+'-'+d+(r?'_'+to+'-'+from+'-'+r:'');
       return 'https://ae.makemytrip.global/flight/search?tripType='+(r?'R':'O')+'&itinerary='+itinerary+'&paxType=A-1_C-0_I-0&cabinClass=E'+(r?'&forwardFlowRequired=true&mpo=&semType=':'')+'&intl=true&lang=eng';
     },
-    commission:{real:false}, followUp:'Cuelinks: رابط بحث مباشر متاح؛ حملة الطيران متوقفة وتحتاج تأكيد أهلية الإمارات والعمولة'},
+    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: حملة حجوزات الطيران 93 متوقفة؛ البديل CPC 82098 (0.13 INR/نقرة) لبلجيكا فقط ويتطلب موافقة. بانتظار حملة طيران للإمارات؛ رابط البحث المباشر متاح دون عمولة حالياً.'},
   {name:'Trip.com', logo:'https://logo.clearbit.com/trip.com', site:'https://www.trip.com/?Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942', type:'ota', trust:95, color:'#2a67f4',
     // 12 سبتمبر 2026: رابط بحث طيران حقيقي (اتأكد من بحث وهمي فعلي بعته أحمد) — بيستخدم أكواد IATA
     // عادية زي ما هي عندنا بالفعل، بدون أي خريطة مدن مطلوبة. نفس معرّفات تتبع العمولة الأصلية
