@@ -2964,7 +2964,7 @@ const HOTEL_PROVIDERS = [
     },
     commission:{real:true, model:'percent', min:0.04, max:0.04, label:'4% من قيمة الإقامة المكتملة (CJ Affiliate)'}},
   {name:'Agoda', color:'#5392f9', urlFn:(city,ci,co)=>`https://www.agoda.com/search?city=${encodeURIComponent(city)}&checkIn=${ci}&los=1&checkOut=${co}`, commission:{real:false}},
-  {name:'Expedia', color:'#fdc434', urlFn:(city,ci,co)=>`https://www.expedia.com/Hotel-Search?destination=${encodeURIComponent(city)}&startDate=${ci}&endDate=${co}`, commission:{real:false}},
+  {name:'Expedia', color:'#fdc434', urlFn:(city,ci,co)=>`https://www.expedia.com/Hotel-Search?destination=${encodeURIComponent(city)}&startDate=${ci}&endDate=${co}`, commission:{real:false}, followUp:'27 ديسمبر 2026 — Admitad: برنامج الإمارات والسعودية يدعم Deep Link؛ طلب دعم مفتوح لتأكيد أهلية Metasearch. بانتظار الموافقة والرابط الرسمي.'},
   {name:'Hotels.com', color:'#d0021b', urlFn:(city,ci,co)=>`https://www.hotels.com/search.do?destination=${encodeURIComponent(city)}&q-check-in=${ci}&q-check-out=${co}`, commission:{real:false}},
   {name:'MakeMyTrip', color:'#eb2026',
     // UAE hotel city/date search for 4 documented cities; attribution awaiting Cuelinks confirmation.
@@ -2977,7 +2977,7 @@ const HOTEL_PROVIDERS = [
       // Generated 2026-12-27, India campaign only (not deployed as booking URL): https://linksredirect.com/?cid=312013&source=linkkit&url=https%3A%2F%2Fwww.makemytrip.com%2Fhotels
       return dest;
     },
-    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: قناة الموقع موثقة؛ حملة الفنادق 3801 للهند فقط (75/112.50 INR للحجز)، ولا تدعم Deep Link؛ حملة الفنادق الدولية 4955 متوقفة. بانتظار موافقة الإمارات والروابط العميقة. الرابط الهندي المولّد غير مستخدم على الموقع.'},
+    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: الهند فقط، دون Deep Link؛ الحملة الدولية متوقفة. Admitad: حملة APAC لا تشمل الإمارات؛ طلب دعم مفتوح لتأكيد أهلية الإحالات. تواصل مباشر مع MakeMyTrip بالبريد وواتساب، بانتظار القسم المختص. الرابط الهندي غير مستخدم.'},
   {name:'Trip.com', color:'#2a67f4',
     // 12 سبتمبر 2026: رابط بحث فندق حقيقي معبّى بالمدينة/التاريخ (لـ5 مدن مؤكدة: دبي، أبوظبي،
     // الشارقة، الرياض، إسطنبول) — نفس معرّفات تتبع العمولة الأصلية (Allianceid/SID) مضافة على الرابط.
@@ -3761,7 +3761,7 @@ const PARTNERS = [
       const itinerary=from+'-'+to+'-'+d+(r?'_'+to+'-'+from+'-'+r:'');
       return 'https://ae.makemytrip.global/flight/search?tripType='+(r?'R':'O')+'&itinerary='+itinerary+'&paxType=A-1_C-0_I-0&cabinClass=E'+(r?'&forwardFlowRequired=true&mpo=&semType=':'')+'&intl=true&lang=eng';
     },
-    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: حملة حجوزات الطيران 93 متوقفة؛ البديل CPC 82098 (0.13 INR/نقرة) لبلجيكا فقط ويتطلب موافقة. بانتظار حملة طيران للإمارات؛ رابط البحث المباشر متاح دون عمولة حالياً.'},
+    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: حملة الطيران 93 متوقفة؛ بديل CPC لبلجيكا فقط. لا توجد حملة طيران مناسبة في Admitad؛ تواصل مع MakeMyTrip بالبريد وواتساب، بانتظار فريق الشراكات. رابط البحث المباشر متاح دون عمولة حالياً.'},
   {name:'Trip.com', logo:'https://logo.clearbit.com/trip.com', site:'https://www.trip.com/?Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942', type:'ota', trust:95, color:'#2a67f4',
     // 12 سبتمبر 2026: رابط بحث طيران حقيقي (اتأكد من بحث وهمي فعلي بعته أحمد) — بيستخدم أكواد IATA
     // عادية زي ما هي عندنا بالفعل، بدون أي خريطة مدن مطلوبة. نفس معرّفات تتبع العمولة الأصلية
@@ -3771,10 +3771,10 @@ const PARTNERS = [
       const retParam = ret ? `&rdate=${ret}` : '';
       return `https://ae.trip.com/flights/showfarefirst?dcity=${fromIata.toLowerCase()}&acity=${toIata.toLowerCase()}&ddate=${dep}${retParam}&triptype=${triptype}&class=y&lowpricesource=searchform&quantity=1&searchboxarg=t&nonstoponly=off&locale=en-AE&curr=AED&Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942`;
     },
-    commission:{real:true, model:'percent', min:0.044, max:0.07, label:'4.4%–7% فنادق · 0.5%–3% طيران'}},
+    commission:{real:true, model:'percent', min:0.005, max:0.03, label:'0.5%–3% طيران (Trip.com Affiliate)'}},
   {name:'Turna.com', logo:'https://logo.clearbit.com/turna.com', site:'https://www.turna.com', type:'ota', trust:85, color:'#f2994a', commission:{real:false}},
-  {name:'Flight Network', logo:'https://logo.clearbit.com/flightnetwork.com', site:'https://www.flightnetwork.com', type:'ota', trust:87, color:'#0aa1a3', commission:{real:false}},
-  {name:'MyTrip', logo:'https://logo.clearbit.com/mytrip.com', site:'https://www.mytrip.com', type:'ota', trust:86, color:'#2ecc71', commission:{real:false}},
+  {name:'Flight Network', logo:'https://logo.clearbit.com/flightnetwork.com', site:'https://www.flightnetwork.com', type:'ota', trust:87, color:'#0aa1a3', commission:{real:false}, followUp:'ETG: طلب قيد المتابعة؛ المسؤول متاح مجدداً في 4 يناير 2027. Admitad: بانتظار تأكيد أهلية Metasearch.'},
+  {name:'MyTrip', logo:'https://logo.clearbit.com/mytrip.com', site:'https://www.mytrip.com', type:'ota', trust:86, color:'#2ecc71', commission:{real:false}, followUp:'ETG: طلب قيد المتابعة؛ المسؤول متاح مجدداً في 4 يناير 2027. بانتظار الموافقة والرابط الرسمي.'},
   {name:'Booking.com', logo:'https://logo.clearbit.com/booking.com', site:'https://www.kqzyfj.com/click-101862803-17289007', type:'ota', trust:98, color:'#003580',
     // 31 أغسطس 2026: نفس فكرة الفنادق فوق — رابط CJ ده Deep Linking:Yes، فبنلف رابط بحث طيران حقيقي
     // (من/إلى/تاريخ الزائر الفعلي) جوه ?url= بدل التوجيه لصفحة booking.com/flights العامة بس.
@@ -6040,8 +6040,8 @@ function commOverviewHTML(){
       <div class="stat-card"><div class="lbl">الشركاء النشطون</div><div class="val">${PARTNERS.length+AIRLINE_DIRECT_PARTNERS.length}</div><div class="change">${linkedCount} مربوطة فعليًا برابط تتبع</div></div>
     </div>
     <p style="font-size:11px; color:var(--dim); margin-top:10px; background:var(--card2); border:1px dashed var(--border); border-radius:9px; padding:12px;">
-      "تقدير العمولة" أعلاه محسوب فقط للشركات المربوطة فعليًا (Aviasales, Trip.com, MakeMyTrip, Booking.com, Air India)،
-      باستخدام النسب الرسمية المعلنة من كل برنامج — وليس رقمًا وهميًا. باقي الشركات لا تُحتسب لها أي
+      "تقدير العمولة" أعلاه يشمل السجلات المحفوظة للشركاء المربوطين عند تسجيل النقرة، وهو تقدير لا يعني إتمام الحجز. MakeMyTrip غير مفعّل للعمولات حاليًا.
+      تُحسب التقديرات وفق نسب البرامج المسجلة في الموقع. باقي الشركات لا تُحتسب لها أي
       عمولة حتى يتم التسجيل الفعلي في برنامجها. الرقم المؤكد النهائي لكل حجز يبقى دائمًا في لوحة
       الشبكة نفسها مباشرة: <a href="https://www.cuelinks.com" target="_blank" style="color:var(--blue-l);">Cuelinks</a> ·
       <a href="https://www.trip.com/partners" target="_blank" style="color:var(--blue-l);">Trip.com Affiliate</a> ·
@@ -6107,10 +6107,10 @@ function commCommissionsHTML(){
       <li><b>Kiwi.com (طيران):</b> 3% ثابتة من قيمة التذكرة (Travelpayouts)</li>
       <li><b>Trip.com (فنادق):</b> 4.4%–7% من قيمة الحجز، ترتفع مع زيادة حجم الحجوزات الشهرية</li>
       <li><b>Trip.com (طيران):</b> 0.5%–3% فقط — نسبة منخفضة نسبيًا في هذا القطاع تحديدًا</li>
-      <li><b>MakeMyTrip (فنادق فقط):</b> مبلغ ثابت حتى ₹112.50 هندية للحجز (رقم ظهر فعليًا في لوحتك، طيران متوقف حاليًا من طرفهم)</li>
+      <li><b>MakeMyTrip (الطيران والفنادق):</b> الإحالة المباشرة متاحة دون عمولة حالياً؛ بانتظار موافقة الإمارات وتفعيل تتبع رسمي.</li>
       <li><b>Booking.com (فنادق):</b> 4% من قيمة الإقامة المكتملة (CJ Affiliate) — <b>Booking.com (طيران):</b> يبدأ من $2 ثابتة للحجز المكتمل (CJ Affiliate)</li>
       <li><b>Air India (طيران):</b> 0.75% من قيمة التذكرة (CJ Affiliate)</li>
-      <li>باقي الشركات (Agoda, Expedia, Hotels.com, Skyscanner, Wego...) لا تُحتسب لها أي عمولة حتى يتم التسجيل الفعلي فيها</li>
+      <li>باقي الشركات (Agoda, Expedia, Hotels.com, Skyscanner, Wego...) لا تُحتسب لها عمولة حتى تفعيل رابط تتبع صالح.</li>
     </ul>
     <p style="font-size:11px; color:var(--dim); margin-top:14px; background:var(--card2); border:1px dashed var(--border); border-radius:9px; padding:12px;">
       الأرقام هنا تقدير محسوب محليًا بمنتصف النطاق الرسمي المعلن من كل برنامج — أدق بكثير من تقدير
