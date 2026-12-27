@@ -196,11 +196,6 @@ button{font-family:inherit; cursor:pointer; border:none;}
   .nav-links{width:100%; display:flex !important; flex-wrap:wrap; gap:6px; visibility:visible !important; opacity:1 !important;}
   .nav-tools{width:100%; display:flex !important; flex-wrap:wrap; gap:6px;}
   .nav-row a, .nav-row button.navlink{padding:6px 10px !important; font-size:12px !important; display:inline-flex !important; align-items:center !important; color:#c3d2e8 !important; background:rgba(255,255,255,.06) !important; flex:0 0 auto !important; flex-shrink:0 !important; white-space:nowrap !important; opacity:1 !important; visibility:visible !important;}
-  /* #openAdmin must stay hidden by default even under the blanket rule above — an ID selector's
-     !important beats a class selector's !important regardless of source order, so this reliably wins.
-     Only .show-admin-btn (added by JS purely for verified is_admin accounts) can override it back on. */
-  #openAdmin{display:none !important;}
-  #openAdmin.show-admin-btn{display:inline-flex !important;}
   .nav-row select{padding:6px 8px !important; font-size:11.5px !important;}
 }
 @media(max-width:420px){
@@ -912,10 +907,6 @@ footer{border-top:1px solid var(--border); margin-top:40px; padding:24px 0; text
         <a href="#" class="active" data-i18n="nav_home" onclick="goHome(); document.querySelectorAll('.nav-row a').forEach(a=>a.classList.remove('active')); this.classList.add('active'); return false;">الرئيسية</a>
         <a href="#" data-i18n="nav_flights" onclick="goHome(); document.querySelectorAll('.nav-row a').forEach(a=>a.classList.remove('active')); this.classList.add('active'); document.querySelector('.search-card')?.scrollIntoView({behavior:'smooth'}); return false;">رحلات الطيران</a>
         <a href="#corpSection" id="navHotels" data-i18n="nav_hotels">فنادق ومناسبات</a>
-        <!-- "لوحة التحكم" only shows for accounts flagged is_admin:true in Supabase (see
-             updateTravelerUI()) — same login box as everyone else, extra options appear only for
-             admin accounts once logged in, same pattern as any real site. Hidden by default here. -->
-        <button class="navlink" id="openAdmin" data-i18n="nav_admin" style="display:none;">لوحة التحكم</button>
       </div>
       <div class="nav-tools">
         <select id="currencySel" style="background:var(--card); border:1px solid var(--border); color:var(--text); border-radius:7px; padding:6px 8px; font-size:12px;"></select>
@@ -1421,7 +1412,7 @@ footer{border-top:1px solid var(--border); margin-top:40px; padding:24px 0; text
         <span class="flink" id="flinkPrivacy" data-i18n="footer_privacy">سياسة الخصوصية</span>
       </div>
     </div>
-    <div class="footer-bottom" data-i18n="footer">© 2026 PrimeTravel365 — جميع الحقوق محفوظة</div>
+    <div class="footer-bottom" id="siteCopyright" data-i18n="footer">© 2026 PrimeTravel365 — جميع الحقوق محفوظة</div>
   </div>
 </footer>
 
@@ -5070,10 +5061,26 @@ document.getElementById('searchBtn').onclick = goResults;
 document.getElementById('backHome').onclick = goHome;
 document.getElementById('btnHomeFromResults').onclick = goHome;
 document.getElementById('btnHomeFromTrip').onclick = goHome;
-document.getElementById('openAdmin').onclick = openAdminApp;
-// The optional traveler navigation shortcut is not an authorization check.
-// Administrators with independent accounts may open the admin login directly via ?admin=1.
-// Both entry points require the existing server-verified admin password and TOTP.
+// Unadvertised access to the existing admin sign-in; not a security boundary.
+// No visible navigation item for travelers, regardless of user metadata.
+(function registerHiddenAdminEntry(){
+  const admin = document.getElementById('adminApp');
+  const footer = document.getElementById('siteCopyright');
+  let taps=0, firstTapAt=0;
+  const entry=()=>{taps=0;firstTapAt=0;if(!admin.classList.contains('open'))openAdminApp();};
+  document.addEventListener('keydown', e=>{
+    if(e.repeat||e.defaultPrevented||e.metaKey||e.shiftKey||!e.ctrlKey||!e.altKey||e.code!=='KeyA')return;
+    if(e.target?.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+    if(admin.classList.contains('open'))return;
+    e.preventDefault();entry();
+  });
+  footer.addEventListener('click', e=>{
+    if(admin.classList.contains('open')||e.defaultPrevented)return;
+    const now=Date.now();
+    if(!taps||now-firstTapAt>3000){taps=0;firstTapAt=now;}
+    if(++taps===5)entry();
+  });
+})();
 document.getElementById('logoMark').onclick = goHome;
 document.getElementById('backToResults').onclick = closeTripDetails;
 document.getElementById('navHotels').onclick = (e)=>{ e.preventDefault(); document.getElementById('corpSection').scrollIntoView({behavior:'smooth'}); };
@@ -5472,13 +5479,6 @@ function updateTravelerUI(){
     const name = currentTraveler.user_metadata?.name || currentTraveler.email.split('@')[0];
     document.getElementById('travelerGreeting').textContent = (currentLang==='ar'?'مرحبًا، ':'Hi, ') + name;
   }
-  // Preserve the existing shortcut visibility for travelers. The metadata is not authorization;
-  // independent administrative accounts use ?admin=1 and authenticate with the admin backend.
-  // Uses a CSS class (not inline style) specifically because the mobile nav-link !important rule would
-  // otherwise force it visible regardless of an inline style="display:none" — see the CSS comment next
-  // to #openAdmin for why the class-based toggle is required here.
-  const isAdminAccount = loggedIn && currentTraveler.user_metadata?.is_admin === true;
-  document.getElementById('openAdmin').classList.toggle('show-admin-btn', isAdminAccount);
 }
 
 document.getElementById('authSubmit').onclick = async ()=>{
