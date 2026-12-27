@@ -4930,6 +4930,11 @@ function openAdminApp(){
 }
 function closeAdminApp(){
   document.getElementById('adminApp').classList.remove('open');
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('admin') === '1') {
+    url.searchParams.delete('admin');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  }
 }
 
 /* ===== قسم "فنادق ومناسبات" — بيانات تجريبية مرتبطة بنافذة نتائج/حجز لكل بطاقة ===== */
@@ -5011,12 +5016,9 @@ document.getElementById('backHome').onclick = goHome;
 document.getElementById('btnHomeFromResults').onclick = goHome;
 document.getElementById('btnHomeFromTrip').onclick = goHome;
 document.getElementById('openAdmin').onclick = openAdminApp;
-// "لوحة التحكم" is no longer a hidden gesture (no more 5-tap-on-logo) — it now works the same way
-// every real site does it: everyone signs in through the exact same login box, and the button only
-// appears for the specific account(s) flagged as admin in Supabase (user_metadata.is_admin === true),
-// as part of updateTravelerUI() below. A regular traveler account never sees it, no matter what they
-// click. Clicking it still requires the separate password + TOTP step as a second security layer —
-// being an admin account gets you the button, not automatic entry into the dashboard.
+// The optional traveler navigation shortcut is not an authorization check.
+// Administrators with independent accounts may open the admin login directly via ?admin=1.
+// Both entry points require the existing server-verified admin password and TOTP.
 document.getElementById('logoMark').onclick = goHome;
 document.getElementById('backToResults').onclick = closeTripDetails;
 document.getElementById('navHotels').onclick = (e)=>{ e.preventDefault(); document.getElementById('corpSection').scrollIntoView({behavior:'smooth'}); };
@@ -5415,10 +5417,8 @@ function updateTravelerUI(){
     const name = currentTraveler.user_metadata?.name || currentTraveler.email.split('@')[0];
     document.getElementById('travelerGreeting').textContent = (currentLang==='ar'?'مرحبًا، ':'Hi, ') + name;
   }
-  // "لوحة التحكم" shows ONLY for the specific account(s) marked as admin in Supabase — set this once
-  // per admin account via: Supabase dashboard → Authentication → Users → (select the account) → edit
-  // "Raw user meta data" → add {"is_admin": true}. Every other traveler account, and every logged-out
-  // visitor, never sees this button, exactly like the visibility model on other real platforms.
+  // Preserve the existing shortcut visibility for travelers. The metadata is not authorization;
+  // independent administrative accounts use ?admin=1 and authenticate with the admin backend.
   // Uses a CSS class (not inline style) specifically because the mobile nav-link !important rule would
   // otherwise force it visible regardless of an inline style="display:none" — see the CSS comment next
   // to #openAdmin for why the class-based toggle is required here.
@@ -6035,6 +6035,10 @@ function refreshHeroVideo(){
   const el = document.getElementById(id);
   if(el) el.onclick = closeAdminApp;
 });
+// Dedicated admin entry: opens only the existing sign-in screen; never creates a session.
+if (new URLSearchParams(window.location.search).get('admin') === '1') {
+  openAdminApp();
+}
 </script>
 </body>
 </html>
