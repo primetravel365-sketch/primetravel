@@ -1451,7 +1451,8 @@ footer{border-top:1px solid var(--border); margin-top:40px; padding:24px 0; text
 
 <div id="adminApp">
 <div class="overlay" id="commPassModal">
-  <div class="modal" style="max-width:360px; text-align:center;">
+  <div class="modal" style="max-width:420px; text-align:center; max-height:90vh; overflow-y:auto;">
+    <div id="commPassNormal">
     <div class="modal-head" style="justify-content:center; border-bottom:none;"><h3>🔒 كلمة مرور العمولات والنقرات</h3></div>
     <p style="font-size:12.5px; color:var(--dim); margin:-6px 0 16px;">هذا القسم يحتوي بيانات مالية حساسة — يطلب كلمة مرور مستقلة عن كلمة مرور الدخول للوحة، حتى داخل الحساب نفسه.</p>
     <input type="password" id="commPassInput" placeholder="كلمة مرور القسم" style="width:100%; background:var(--card2); border:1px solid var(--border); border-radius:9px; color:var(--text); padding:11px 14px; font-size:14px; font-family:inherit; margin-bottom:8px;">
@@ -1459,6 +1460,24 @@ footer{border-top:1px solid var(--border); margin-top:40px; padding:24px 0; text
     <div style="display:flex; gap:8px; margin-top:6px;">
       <button class="btn-full" id="commPassCancel" style="background:var(--card2); color:var(--text);">إلغاء</button>
       <button class="btn-full" id="commPassSubmit">دخول</button>
+    </div>
+    <button type="button" id="commPassForgot" class="btn-full" style="display:none;background:transparent;color:var(--text);text-decoration:underline;margin-top:8px;">نسيت كلمة مرور العمولات؟</button>
+    </div>
+    <div id="commPassRecovery" style="display:none;text-align:start;">
+      <div class="modal-head" style="justify-content:center;"><h3>استعادة كلمة مرور العمولات</h3></div>
+      <p style="font-size:12px;color:var(--dim);line-height:1.7;">سنرسل رمزًا إلى بريد الاستعادة المسجل. يلزم أيضًا رمز Authy أو تطبيق المصادقة. لن تتغير كلمة مرور الإدارة.</p>
+      <div class="err-msg" id="commRecoveryError" role="alert"></div>
+      <div class="login-note" id="commRecoveryStatus" role="status" aria-live="polite"></div>
+      <button type="button" class="btn-full" id="commRecoveryRequest">إرسال رمز الاستعادة</button>
+      <div id="commRecoveryFields" style="display:none;margin-top:14px;">
+        <div class="field"><label for="commRecoveryCode">رمز الاستعادة من البريد</label><input id="commRecoveryCode" autocomplete="one-time-code" maxlength="24" spellcheck="false" dir="ltr"></div>
+        <div class="field"><label for="commRecoveryTotp">رمز Authy (6 أرقام)</label><input id="commRecoveryTotp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr"></div>
+        <div class="field"><label for="commRecoveryPassword">كلمة المرور الجديدة (16–128 حرفًا)</label><div class="recovery-pass-row"><input type="password" id="commRecoveryPassword" minlength="16" maxlength="128" autocomplete="new-password" dir="auto" aria-describedby="commRecoveryPasswordStatus"><button type="button" class="recovery-pass-toggle" id="commRecoveryPasswordToggle" aria-controls="commRecoveryPassword" aria-label="إظهار كلمة المرور الجديدة" aria-pressed="false">إظهار</button></div></div>
+        <div class="field"><label for="commRecoveryConfirm">تأكيد كلمة المرور</label><div class="recovery-pass-row"><input type="password" id="commRecoveryConfirm" minlength="16" maxlength="128" autocomplete="new-password" dir="auto" aria-describedby="commRecoveryPasswordStatus"><button type="button" class="recovery-pass-toggle" id="commRecoveryConfirmToggle" aria-controls="commRecoveryConfirm" aria-label="إظهار تأكيد كلمة المرور" aria-pressed="false">إظهار</button></div></div>
+        <p class="recovery-pass-status" id="commRecoveryPasswordStatus" role="status" aria-live="polite">أدخل كلمة مرور جديدة ثم أعد كتابتها للتأكيد.</p>
+        <button type="button" class="btn-full" id="commRecoverySubmit">تعيين كلمة مرور العمولات</button>
+      </div>
+      <button type="button" class="btn-full" id="commRecoveryBack" style="background:transparent;color:var(--text);margin-top:8px;">العودة إلى دخول العمولات</button>
     </div>
   </div>
 </div>
@@ -5752,36 +5771,115 @@ document.getElementById('btnVerifyTotp').onclick = async ()=>{
    نفس المبدأ: التحقق من كلمة مرور القسم يتم بالكامل على الخادم (admin-login بخطوة
    'commissions')، ولا يُرسل commission_pass_hash للمتصفح أبدًا. عند النجاح نحصل على
    commissionsToken منفصل صالح لساعتين، وهو ما تتطلبه admin-data لقراءة الجداول الحساسة. */
+
 let commissionsUnlockedThisSession = false;
+let commBusy = false;
+const commEl = id => document.getElementById(id);
+const commRecoveryPassFields = [['commRecoveryPassword','commRecoveryPasswordToggle','كلمة المرور الجديدة'],['commRecoveryConfirm','commRecoveryConfirmToggle','تأكيد كلمة المرور']];
+function commRecoveryPasswordStatus(){
+  const p=commEl('commRecoveryPassword').value,c=commEl('commRecoveryConfirm').value;
+  const el=commEl('commRecoveryPasswordStatus'),problem=recoveryPasswordProblem(p,c);
+  el.dataset.state=(!p&&!c)?'neutral':problem?'invalid':'valid';
+  el.textContent=(!p&&!c)?'أدخل كلمة مرور جديدة ثم أعد كتابتها للتأكيد.':problem||'كلمتا المرور متطابقتان والطول مناسب.';
+}
+commRecoveryPassFields.forEach(([id,btn,label])=>{
+  commEl(btn).onclick=()=>setRecoveryPasswordVisibility(id,btn,label,commEl(id).type==='password');
+  commEl(id).addEventListener('input',commRecoveryPasswordStatus);
+});
+function clearCommRecovery(){
+  ['commRecoveryCode','commRecoveryTotp','commRecoveryPassword','commRecoveryConfirm'].forEach(id=>commEl(id).value='');
+  commRecoveryPassFields.forEach(([id,btn,label])=>setRecoveryPasswordVisibility(id,btn,label,false));
+  commRecoveryPasswordStatus();
+  commEl('commRecoveryError').textContent='';
+  commEl('commRecoveryError').classList.remove('show');
+  commEl('commRecoveryStatus').textContent='';
+  commEl('commRecoveryFields').style.display='none';
+}
+function commRecoveryError(message){
+  commEl('commRecoveryError').textContent=message;
+  commEl('commRecoveryError').classList.add('show');
+}
+function setCommBusy(b){
+  commBusy=b;
+  ['commRecoveryRequest','commRecoverySubmit','commRecoveryBack','commPassCancel','commPassForgot','commPassSubmit'].forEach(id=>commEl(id).disabled=b);
+}
+function showCommNormal(){
+  clearCommRecovery();
+  commEl('commPassRecovery').style.display='none';
+  commEl('commPassNormal').style.display='block';
+  commEl('commPassInput').value='';
+  commEl('commPassErr').classList.remove('show');
+}
+function canRecoverComm(){return !!sessionToken&&currentUser?.role==='super_admin';}
+commEl('commPassForgot').onclick=()=>{
+  if(commBusy||!canRecoverComm())return;
+  clearCommRecovery();
+  commEl('commPassInput').value='';
+  commEl('commPassNormal').style.display='none';
+  commEl('commPassRecovery').style.display='block';
+};
+commEl('commRecoveryBack').onclick=()=>{if(!commBusy)showCommNormal();};
+commEl('commRecoveryRequest').onclick=async()=>{
+  if(commBusy||!canRecoverComm())return;
+  commEl('commRecoveryError').classList.remove('show');
+  setCommBusy(true);
+  try{
+    const r=await callEdgeFunction('admin-commission-recovery',{step:'request',token:sessionToken});
+    if(!r.ok){commRecoveryError(r.error||'تعذر إرسال الرمز.');return;}
+    clearCommRecovery();
+    commEl('commRecoveryStatus').textContent=r.message||'تم إرسال الرمز إلى بريد الاستعادة المسجل.';
+    commEl('commRecoveryFields').style.display='block';
+    commEl('commRecoveryCode').focus();
+  }catch{commRecoveryError('تعذر الاتصال بالخادم.');}
+  finally{setCommBusy(false);}
+};
+commEl('commRecoverySubmit').onclick=async()=>{
+  if(commBusy||!canRecoverComm())return;
+  commEl('commRecoveryError').classList.remove('show');
+  const p=commEl('commRecoveryPassword').value,c=commEl('commRecoveryConfirm').value;
+  const problem=recoveryPasswordProblem(p,c);
+  if(problem){commRecoveryError(problem);return;}
+  const recoveryCode=commEl('commRecoveryCode').value.trim().toUpperCase(),totp=commEl('commRecoveryTotp').value.trim();
+  if(!/^[A-F0-9]{24}$/.test(recoveryCode)||!/^\d{6}$/.test(totp)){commRecoveryError('تحقق من رمز البريد (24 حرفًا) ورمز Authy (6 أرقام).');return;}
+  setCommBusy(true);
+  try{
+    const r=await callEdgeFunction('admin-commission-recovery',{step:'reset',token:sessionToken,recoveryCode,totp,newPassword:p});
+    if(!r.ok){commRecoveryError(r.error||'تعذرت الاستعادة.');return;}
+    const email=currentUser.email||commEl('loginEmail').value;
+    showCommNormal();
+    commEl('commPassModal').classList.remove('open');
+    commEl('btnLogout').click();
+    commEl('loginEmail').value=email;
+    commEl('loginPass').value='';
+    alert(r.message||'تم تغيير كلمة مرور العمولات فقط. سجّل الدخول مرة أخرى بكلمة مرور الإدارة الحالية.');
+  }catch{commRecoveryError('تعذر الاتصال بالخادم.');}
+  finally{setCommBusy(false);}
+};
 function openCommissionsPasswordModal(onSuccess){
-  const modal = document.getElementById('commPassModal');
-  const input = document.getElementById('commPassInput');
-  const err = document.getElementById('commPassErr');
-  input.value=''; err.classList.remove('show');
+  if(commBusy)return;
+  const modal=commEl('commPassModal'),input=commEl('commPassInput'),err=commEl('commPassErr');
+  showCommNormal();
+  commEl('commPassForgot').style.display=canRecoverComm()?'block':'none';
   modal.classList.add('open');
-  setTimeout(()=>input.focus(), 50);
-  input.onkeydown = e=>{
-    if(e.key === 'Enter'){ e.preventDefault(); document.getElementById('commPassSubmit').click(); }
-  };
-  document.getElementById('commPassSubmit').onclick = async ()=>{
-    const val = input.value;
-    if(!val){ err.textContent='أدخل كلمة المرور'; err.classList.add('show'); return; }
+  setTimeout(()=>input.focus(),50);
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commEl('commPassSubmit').click();}};
+  commEl('commPassSubmit').onclick=async()=>{
+    if(commBusy)return;
+    const val=input.value;
+    if(!val){err.textContent='أدخل كلمة المرور';err.classList.add('show');return;}
+    setCommBusy(true);
     try{
-      const r = await callEdgeFunction('admin-login', { step:'commissions', token: sessionToken, password: val });
-      if(!r.ok){
-        err.textContent = r.error || 'كلمة المرور غير صحيحة'; err.classList.add('show');
-        return;
-      }
-      commissionsToken = r.commissionsToken;
+      const r=await callEdgeFunction('admin-login',{step:'commissions',token:sessionToken,password:val});
+      if(!r.ok){err.textContent=r.error||'كلمة المرور غير صحيحة';err.classList.add('show');return;}
+      commissionsToken=r.commissionsToken;
+      showCommNormal();
       modal.classList.remove('open');
-      commissionsUnlockedThisSession = true;
+      commissionsUnlockedThisSession=true;
       onSuccess();
-    }catch(e){
-      console.error('Edge function admin-login (commissions) error:', e);
-      err.textContent = 'تعذّر الاتصال بالخادم'; err.classList.add('show');
-    }
+    }catch{err.textContent='تعذّر الاتصال بالخادم';err.classList.add('show');}
+    finally{setCommBusy(false);}
   };
-  document.getElementById('commPassCancel').onclick = ()=> modal.classList.remove('open');
+  commEl('commPassCancel').onclick=()=>{if(!commBusy){showCommNormal();modal.classList.remove('open');}};
 }
 
 function enterDashboard(){
