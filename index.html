@@ -2993,7 +2993,7 @@ const HOTEL_PROVIDERS = [
 function referralPriority(p, city){
   if(p.isRealAgent) return 0;
   if(p.commission?.real){
-    const deep = p.name==='Booking.com' || (p.name==='Trip.com' && (!city || !!TRIP_CITY_CODES[city]));
+    const deep = p.name==='Booking.com' || (p.name==='Trip.com' && (!city || !!TRIP_CITY_CODES[city])) || (p.name==='Kiwi.com' && !city && p.site.startsWith('https://c111.travelpayouts.com/click?'));
     return deep ? 0 : 1;
   }
   if(p.isAirlineDirect) return 1;
@@ -3785,7 +3785,14 @@ const PARTNERS = [
     },
     commission:{real:true, model:'flat', amount:2, currency:'USD', label:'من $2 لكل حجز طيران مكتمل (CJ Affiliate)'}},
   {name:'Air India', logo:'https://logo.clearbit.com/airindia.com', site:'https://www.anrdoezrs.net/click-101862803-17098912', type:'ota', trust:90, color:'#d1032a', commission:{real:true, model:'percent', min:0.0075, max:0.0075, label:'0.75% من قيمة التذكرة (CJ Affiliate)'}},
-  {name:'Kiwi.com', logo:'https://logo.clearbit.com/kiwi.com', site:'https://kiwi.tpm.lv/vEmIrA1K', type:'ota', trust:90, color:'#e5384d', commission:{real:true, model:'percent', min:0.03, max:0.03, label:'3% من قيمة التذكرة (Travelpayouts)'}},
+  {name:'Kiwi.com', logo:'https://logo.clearbit.com/kiwi.com', site:'https://kiwi.tpm.lv/vEmIrA1K', type:'ota', trust:90, color:'#e5384d',
+    // Official Travelpayouts Kiwi manual deep link; Links API does not support Kiwi.
+    urlFn:(from,to,dep,ret)=>{
+      if (!/^[A-Z]{3}$/.test(from) || !/^[A-Z]{3}$/.test(to) || !/^\d{4}-\d{2}-\d{2}$/.test(dep) || (ret && !/^\d{4}-\d{2}-\d{2}$/.test(ret))) return null;
+      const dest = `https://www.kiwi.com/deep?from=${from}&to=${to}&departure=${dep}${ret ? '&return='+ret : ''}`;
+      return 'https://c111.travelpayouts.com/click?shmarker=759759.primetravel365&promo_id=3791&source_type=customlink&type=click&custom_url='+encodeURIComponent(dest);
+    },
+    commission:{real:true, model:'percent', min:0.03, max:0.03, label:'3% من قيمة التذكرة (Travelpayouts)'}},
   // Keep paused partners as non-affiliate booking options, per owner instruction.
   {name:'Almosafer', logo:'https://logo.clearbit.com/almosafer.com', site:'https://ae.almosafer.com/en/flights', type:'ota', trust:88, color:'#00a19a',
     // 12 سبتمبر 2026: رابط بحث حقيقي (اتأكد الشكل من رابط بحث وهمي بعته أحمد فعليًا) — بمسار وتاريخ
@@ -3860,9 +3867,9 @@ function updateLivePriceRow(partnerName, priceUSD){
    لـ/api/tp-link.js اللي بيلفّه برابط تتبع Travelpayouts حقيقي (trs=563031 المؤكد فعليًا من
    دعم Travelpayouts لبرنامج Aviasales تحديدًا). لو أي خطوة فشلت (توكن ناقص فى Vercel، اتصال
    فشل، إلخ) بيرجع null والزر بيفضل بالرابط الثابت الأصلي كـfallback — مفيش أي كسر لتجربة الزائر.
-   ⚠️ Kiwi.com مُتعمَّد استبعاده هنا: trs بتاعه مختلف عن Aviasales ومش مؤكد لسه من Travelpayouts —
-   لازم تأكيد trs الخاص بـKiwi.com الأول قبل ما نطبّق عليه نفس الآلية (تجنبًا لأي خطأ فى نسب
-   العمولة). راجع ملف claude/commission-status-summary لتفاصيل باقي الشركاء (Trip.com/MakeMyTrip).
+   Kiwi.com uses its separately documented manual affiliate deep-link builder (PARTNERS.urlFn),
+   since the Travelpayouts Links API does not support Kiwi.com. Aviasales keeps its existing API flow.
+   راجع ملف claude/commission-status-summary لتفاصيل باقي الشركاء (Trip.com/MakeMyTrip).
    ============================================================ */
 function _aviaSearchUrl(fromIata, toIata, depISO, retISO){
   const d = _flightDateParts(depISO);
