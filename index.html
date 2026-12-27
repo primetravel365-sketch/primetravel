@@ -562,6 +562,14 @@ footer{border-top:1px solid var(--border); margin-top:40px; padding:24px 0; text
 #adminApp .field label{display:block; font-size:12px; color:var(--dim); margin-bottom:5px;}
 #adminApp .field input{width:100%; background:var(--card2); border:1px solid var(--border); border-radius:9px; padding:10px 12px; color:var(--text); font-size:13.5px;}
 #adminApp .field input:focus{outline:1px solid var(--blue);}
+#adminApp .recovery-pass-row{display:flex;gap:8px;align-items:stretch;}
+#adminApp .recovery-pass-row input{flex:1;min-width:0;width:auto;}
+#adminApp .recovery-pass-toggle{flex-shrink:0;min-width:66px;padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--card2);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;}
+#adminApp .recovery-pass-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}
+#adminApp .recovery-pass-status{font-size:12px;line-height:1.6;margin:0 0 10px;color:var(--dim);}
+#adminApp .recovery-pass-status[data-state="valid"]{color:#6ee7a0;}
+#adminApp .recovery-pass-status[data-state="invalid"]{color:#ffb4b4;}
+#adminApp .recovery-pass-status[data-state="valid"]::before{content:"✓ ";}
 #adminApp .btn-full{width:100%; padding:11px; border-radius:9px; background:linear-gradient(135deg,var(--blue-l),var(--blue)); color:#fff; font-weight:800; font-size:13.5px; margin-top:6px;}
 #adminApp .login-note{font-size:11px; color:var(--dim); text-align:center; margin-top:14px;}
 #adminApp .totp-box{display:flex; gap:8px; justify-content:center; margin-bottom:16px; direction:ltr;}
@@ -1479,9 +1487,10 @@ footer{border-top:1px solid var(--border); margin-top:40px; padding:24px 0; text
     <button type="button" class="btn-full" id="adminRecoveryRequest">إرسال رمز الاستعادة</button>
     <div id="adminRecoveryFields" style="display:none;margin-top:18px;">
       <div class="field"><label for="adminRecoveryCode">رمز الاستعادة من البريد</label><input id="adminRecoveryCode" autocomplete="one-time-code" spellcheck="false" maxlength="24" dir="ltr"></div>
-      <div class="field"><label for="adminRecoveryTotp">رمز Google Authenticator</label><input id="adminRecoveryTotp" inputmode="numeric" autocomplete="off" maxlength="6" dir="ltr"></div>
-      <div class="field"><label for="adminRecoveryPassword">كلمة المرور الجديدة (16 حرفًا على الأقل)</label><input type="password" id="adminRecoveryPassword" minlength="16" maxlength="128" autocomplete="new-password"></div>
-      <div class="field"><label for="adminRecoveryConfirm">تأكيد كلمة المرور</label><input type="password" id="adminRecoveryConfirm" minlength="16" maxlength="128" autocomplete="new-password"></div>
+      <div class="field"><label for="adminRecoveryTotp">رمز تطبيق المصادقة (Authy / Google Authenticator) — 6 أرقام</label><input id="adminRecoveryTotp" inputmode="numeric" autocomplete="off" maxlength="6" dir="ltr"></div>
+      <div class="field"><label for="adminRecoveryPassword">كلمة المرور الجديدة (16–128 حرفًا)</label><div class="recovery-pass-row"><input type="password" id="adminRecoveryPassword" minlength="16" maxlength="128" autocomplete="new-password" dir="auto" aria-describedby="adminRecoveryPasswordStatus"><button type="button" class="recovery-pass-toggle" id="adminRecoveryPasswordToggle" aria-controls="adminRecoveryPassword" aria-label="إظهار كلمة المرور الجديدة" aria-pressed="false">إظهار</button></div></div>
+      <div class="field"><label for="adminRecoveryConfirm">تأكيد كلمة المرور</label><div class="recovery-pass-row"><input type="password" id="adminRecoveryConfirm" minlength="16" maxlength="128" autocomplete="new-password" dir="auto" aria-describedby="adminRecoveryPasswordStatus"><button type="button" class="recovery-pass-toggle" id="adminRecoveryConfirmToggle" aria-controls="adminRecoveryConfirm" aria-label="إظهار تأكيد كلمة المرور" aria-pressed="false">إظهار</button></div></div>
+      <p class="recovery-pass-status" id="adminRecoveryPasswordStatus" role="status" aria-live="polite">أدخل كلمة مرور جديدة ثم أعد كتابتها للتأكيد.</p>
       <button type="button" class="btn-full" id="adminRecoverySubmit">تعيين كلمة المرور الجديدة</button>
     </div>
     <button type="button" class="btn-full" id="adminRecoveryBack" style="background:transparent;color:var(--text);">العودة لتسجيل الدخول</button>
@@ -5551,8 +5560,44 @@ let pendingLoginPass = null; // يُحفظ مؤقتًا في الذاكرة فق
 // Administrative recovery uses the dedicated server endpoint, not traveler Auth.
 const recoveryEl = id => document.getElementById(id);
 let recoveryBusy = false;
+function recoveryPasswordProblem(password, confirmation){
+  if(!password)return 'أدخل كلمة المرور الجديدة.';
+  if(password.length<16)return 'كلمة المرور الجديدة قصيرة: '+password.length+' من 16 حرفًا على الأقل.';
+  if(password.length>128)return 'كلمة المرور الجديدة تتجاوز الحد الأقصى (128 حرفًا).';
+  if(!confirmation)return 'أعد كتابة كلمة المرور الجديدة في خانة التأكيد.';
+  if(password!==confirmation)return 'كلمة المرور وتأكيدها غير متطابقين. تحقق من الحروف والمسافات.';
+  return '';
+}
+function updateRecoveryPasswordStatus(){
+  const password=recoveryEl('adminRecoveryPassword').value;
+  const confirmation=recoveryEl('adminRecoveryConfirm').value;
+  const status=recoveryEl('adminRecoveryPasswordStatus');
+  const problem=recoveryPasswordProblem(password,confirmation);
+  status.dataset.state=(!password&&!confirmation)?'neutral':problem?'invalid':'valid';
+  status.textContent=(!password&&!confirmation)?'أدخل كلمة مرور جديدة ثم أعد كتابتها للتأكيد.':problem||'كلمتا المرور متطابقتان والطول مناسب.';
+}
+const recoveryPasswordFields=[
+  ['adminRecoveryPassword','adminRecoveryPasswordToggle','كلمة المرور الجديدة'],
+  ['adminRecoveryConfirm','adminRecoveryConfirmToggle','تأكيد كلمة المرور']
+];
+function setRecoveryPasswordVisibility(id,buttonId,label,visible){
+  const input=recoveryEl(id),button=recoveryEl(buttonId);
+  input.type=visible?'text':'password';
+  button.textContent=visible?'إخفاء':'إظهار';
+  button.setAttribute('aria-pressed',String(visible));
+  button.setAttribute('aria-label',(visible?'إخفاء ':'إظهار ')+label);
+}
+function hideRecoveryPasswords(){
+  recoveryPasswordFields.forEach(([id,buttonId,label])=>setRecoveryPasswordVisibility(id,buttonId,label,false));
+}
+recoveryPasswordFields.forEach(([id,buttonId,label])=>{
+  recoveryEl(buttonId).onclick=()=>setRecoveryPasswordVisibility(id,buttonId,label,recoveryEl(id).type==='password');
+  recoveryEl(id).addEventListener('input',updateRecoveryPasswordStatus);
+});
 function clearAdminRecovery() {
   ['adminRecoveryCode','adminRecoveryTotp','adminRecoveryPassword','adminRecoveryConfirm'].forEach(id=>recoveryEl(id).value='');
+  hideRecoveryPasswords();
+  updateRecoveryPasswordStatus();
   recoveryEl('adminRecoveryError').textContent='';
   recoveryEl('adminRecoveryError').classList.remove('show');
   recoveryEl('adminRecoveryStatus').textContent='';
@@ -5601,8 +5646,12 @@ recoveryEl('adminRecoverySubmit').onclick=async()=>{
   const recoveryCode=recoveryEl('adminRecoveryCode').value.trim();
   const totp=recoveryEl('adminRecoveryTotp').value.trim();
   const newPassword=recoveryEl('adminRecoveryPassword').value;
-  if(newPassword.length<16||newPassword.length>128||newPassword!==recoveryEl('adminRecoveryConfirm').value){recoveryError('كلمة المرور غير متطابقة أو لا تلبي الطول المطلوب');return;}
-  if(!/^[a-fA-F0-9]{24}$/.test(recoveryCode)||!/^\d{6}$/.test(totp)){recoveryError('تحقق من كتابة الرمزين بشكل صحيح');return;}
+  const problem=recoveryPasswordProblem(newPassword,recoveryEl('adminRecoveryConfirm').value);
+  updateRecoveryPasswordStatus();
+  if(problem){recoveryError(problem);return;}
+  if(!/^[a-fA-F0-9]{24}$/.test(recoveryCode)){recoveryError('رمز الاستعادة من البريد يجب أن يتكون من 24 حرفًا أو رقمًا.');return;}
+  if(!/^\d{6}$/.test(totp)){recoveryError('أدخل رمزًا حديثًا من Authy أو Google Authenticator مكوّنًا من 6 أرقام.');return;}
+  hideRecoveryPasswords();
   recoveryEl('adminRecoveryError').classList.remove('show');
   setRecoveryBusy(true);
   try{
@@ -5616,7 +5665,7 @@ recoveryEl('adminRecoverySubmit').onclick=async()=>{
     recoveryEl('loginErr').textContent='بيانات الدخول غير صحيحة';
     alert('تم تغيير كلمة المرور. سجّل الدخول من جديد.');
   }catch{recoveryError('تعذّر الاتصال بالخادم');}
-  finally{setRecoveryBusy(false);recoveryEl('adminRecoveryPassword').value='';recoveryEl('adminRecoveryConfirm').value='';}
+  finally{setRecoveryBusy(false);recoveryEl('adminRecoveryPassword').value='';recoveryEl('adminRecoveryConfirm').value='';hideRecoveryPasswords();updateRecoveryPasswordStatus();}
 };
 document.getElementById('btnLogin').onclick = async ()=>{
   const email = document.getElementById('loginEmail').value.trim().toLowerCase();
