@@ -1464,6 +1464,27 @@ footer{border-top:1px solid var(--border); margin-top:40px; padding:24px 0; text
     <div class="field"><label>البريد الإلكتروني</label><input type="email" id="loginEmail" placeholder="name@primetravel365.com" autocomplete="off"></div>
     <div class="field"><label>كلمة المرور</label><input type="password" id="loginPass" placeholder="••••••••" autocomplete="off"></div>
     <button class="btn-full" id="btnLogin">تسجيل الدخول</button>
+    <button type="button" id="btnAdminForgot" class="btn-full" style="background:transparent;color:var(--text);text-decoration:underline;">نسيت كلمة المرور؟</button>
+  </div>
+</div>
+
+<!-- Independent admin recovery. Never calls traveler Supabase Auth. -->
+<div class="center-screen" id="screenAdminRecovery" style="display:none;">
+  <div class="login-card">
+    <div class="brand"><span class="mark">✈</span> استعادة دخول الإدارة</div>
+    <div class="subtitle">سنرسل رمزًا إلى بريد الاستعادة المسجل. يلزم أيضًا رمز تطبيق المصادقة.</div>
+    <div class="err-msg" id="adminRecoveryError" role="alert"></div>
+    <div class="login-note" id="adminRecoveryStatus" role="status" aria-live="polite"></div>
+    <div class="field"><label for="adminRecoveryLogin">البريد الإلكتروني الإداري</label><input type="email" id="adminRecoveryLogin" autocomplete="username"></div>
+    <button type="button" class="btn-full" id="adminRecoveryRequest">إرسال رمز الاستعادة</button>
+    <div id="adminRecoveryFields" style="display:none;margin-top:18px;">
+      <div class="field"><label for="adminRecoveryCode">رمز الاستعادة من البريد</label><input id="adminRecoveryCode" autocomplete="one-time-code" spellcheck="false" maxlength="24" dir="ltr"></div>
+      <div class="field"><label for="adminRecoveryTotp">رمز Google Authenticator</label><input id="adminRecoveryTotp" inputmode="numeric" autocomplete="off" maxlength="6" dir="ltr"></div>
+      <div class="field"><label for="adminRecoveryPassword">كلمة المرور الجديدة (16 حرفًا على الأقل)</label><input type="password" id="adminRecoveryPassword" minlength="16" maxlength="128" autocomplete="new-password"></div>
+      <div class="field"><label for="adminRecoveryConfirm">تأكيد كلمة المرور</label><input type="password" id="adminRecoveryConfirm" minlength="16" maxlength="128" autocomplete="new-password"></div>
+      <button type="button" class="btn-full" id="adminRecoverySubmit">تعيين كلمة المرور الجديدة</button>
+    </div>
+    <button type="button" class="btn-full" id="adminRecoveryBack" style="background:transparent;color:var(--text);">العودة لتسجيل الدخول</button>
   </div>
 </div>
 
@@ -4929,7 +4950,18 @@ function openAdminApp(){
   document.getElementById('adminApp').classList.add('open');
 }
 function closeAdminApp(){
+  if (typeof recoveryBusy !== 'undefined' && recoveryBusy) return;
+  if (document.getElementById('screenAdminRecovery').style.display !== 'none') {
+    clearAdminRecovery();
+    document.getElementById('screenAdminRecovery').style.display = 'none';
+    document.getElementById('screenLogin').style.display = 'flex';
+  }
   document.getElementById('adminApp').classList.remove('open');
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('admin') === '1') {
+    url.searchParams.delete('admin');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  }
 }
 
 /* ===== قسم "فنادق ومناسبات" — بيانات تجريبية مرتبطة بنافذة نتائج/حجز لكل بطاقة ===== */
@@ -5011,12 +5043,9 @@ document.getElementById('backHome').onclick = goHome;
 document.getElementById('btnHomeFromResults').onclick = goHome;
 document.getElementById('btnHomeFromTrip').onclick = goHome;
 document.getElementById('openAdmin').onclick = openAdminApp;
-// "لوحة التحكم" is no longer a hidden gesture (no more 5-tap-on-logo) — it now works the same way
-// every real site does it: everyone signs in through the exact same login box, and the button only
-// appears for the specific account(s) flagged as admin in Supabase (user_metadata.is_admin === true),
-// as part of updateTravelerUI() below. A regular traveler account never sees it, no matter what they
-// click. Clicking it still requires the separate password + TOTP step as a second security layer —
-// being an admin account gets you the button, not automatic entry into the dashboard.
+// The optional traveler navigation shortcut is not an authorization check.
+// Administrators with independent accounts may open the admin login directly via ?admin=1.
+// Both entry points require the existing server-verified admin password and TOTP.
 document.getElementById('logoMark').onclick = goHome;
 document.getElementById('backToResults').onclick = closeTripDetails;
 document.getElementById('navHotels').onclick = (e)=>{ e.preventDefault(); document.getElementById('corpSection').scrollIntoView({behavior:'smooth'}); };
@@ -5415,10 +5444,8 @@ function updateTravelerUI(){
     const name = currentTraveler.user_metadata?.name || currentTraveler.email.split('@')[0];
     document.getElementById('travelerGreeting').textContent = (currentLang==='ar'?'مرحبًا، ':'Hi, ') + name;
   }
-  // "لوحة التحكم" shows ONLY for the specific account(s) marked as admin in Supabase — set this once
-  // per admin account via: Supabase dashboard → Authentication → Users → (select the account) → edit
-  // "Raw user meta data" → add {"is_admin": true}. Every other traveler account, and every logged-out
-  // visitor, never sees this button, exactly like the visibility model on other real platforms.
+  // Preserve the existing shortcut visibility for travelers. The metadata is not authorization;
+  // independent administrative accounts use ?admin=1 and authenticate with the admin backend.
   // Uses a CSS class (not inline style) specifically because the mobile nav-link !important rule would
   // otherwise force it visible regardless of an inline style="display:none" — see the CSS comment next
   // to #openAdmin for why the class-based toggle is required here.
@@ -5521,6 +5548,76 @@ let sessionToken = null;   // توكن الجلسة بعد نجاح كلمة ا�
 let commissionsToken = null; // توكن إضافي بعد نجاح كلمة مرور قسم العمولات تحديدًا
 let pendingLoginPass = null; // يُحفظ مؤقتًا في الذاكرة فقط بين خطوة كلمة المرور وخطوة TOTP
 
+// Administrative recovery uses the dedicated server endpoint, not traveler Auth.
+const recoveryEl = id => document.getElementById(id);
+let recoveryBusy = false;
+function clearAdminRecovery() {
+  ['adminRecoveryCode','adminRecoveryTotp','adminRecoveryPassword','adminRecoveryConfirm'].forEach(id=>recoveryEl(id).value='');
+  recoveryEl('adminRecoveryError').textContent='';
+  recoveryEl('adminRecoveryError').classList.remove('show');
+  recoveryEl('adminRecoveryStatus').textContent='';
+  recoveryEl('adminRecoveryFields').style.display='none';
+}
+function recoveryError(message){
+  recoveryEl('adminRecoveryError').textContent=message;
+  recoveryEl('adminRecoveryError').classList.add('show');
+}
+function setRecoveryBusy(value){
+  recoveryBusy=value;
+  ['adminRecoveryRequest','adminRecoverySubmit','adminRecoveryBack'].forEach(id=>recoveryEl(id).disabled=value);
+}
+recoveryEl('btnAdminForgot').onclick=()=>{
+  clearAdminRecovery();
+  recoveryEl('adminRecoveryLogin').value=recoveryEl('loginEmail').value;
+  recoveryEl('loginPass').value='';
+  recoveryEl('screenLogin').style.display='none';
+  recoveryEl('screenAdminRecovery').style.display='flex';
+  recoveryEl('adminRecoveryLogin').focus();
+};
+recoveryEl('adminRecoveryBack').onclick=()=>{
+  if(recoveryBusy)return;
+  clearAdminRecovery();
+  recoveryEl('screenAdminRecovery').style.display='none';
+  recoveryEl('screenLogin').style.display='flex';
+};
+recoveryEl('adminRecoveryRequest').onclick=async()=>{
+  if(recoveryBusy)return;
+  const email=recoveryEl('adminRecoveryLogin').value.trim().toLowerCase();
+  if(!email||!recoveryEl('adminRecoveryLogin').checkValidity()){recoveryError('أدخل البريد الإلكتروني الإداري');return;}
+  recoveryEl('adminRecoveryError').classList.remove('show');
+  setRecoveryBusy(true);
+  try{
+    const r=await callEdgeFunction('admin-recovery',{step:'request',email});
+    if(!r.ok){recoveryError(r.error||'تعذرت العملية، حاول لاحقًا');return;}
+    recoveryEl('adminRecoveryStatus').textContent=r.message||'إذا كانت البيانات صحيحة، ستصلك رسالة استعادة.';
+    recoveryEl('adminRecoveryFields').style.display='block';
+    recoveryEl('adminRecoveryCode').focus();
+  }catch{recoveryError('تعذّر الاتصال بالخادم');}
+  finally{setRecoveryBusy(false);}
+};
+recoveryEl('adminRecoverySubmit').onclick=async()=>{
+  if(recoveryBusy)return;
+  const email=recoveryEl('adminRecoveryLogin').value.trim().toLowerCase();
+  const recoveryCode=recoveryEl('adminRecoveryCode').value.trim();
+  const totp=recoveryEl('adminRecoveryTotp').value.trim();
+  const newPassword=recoveryEl('adminRecoveryPassword').value;
+  if(newPassword.length<16||newPassword.length>128||newPassword!==recoveryEl('adminRecoveryConfirm').value){recoveryError('كلمة المرور غير متطابقة أو لا تلبي الطول المطلوب');return;}
+  if(!/^[a-fA-F0-9]{24}$/.test(recoveryCode)||!/^\d{6}$/.test(totp)){recoveryError('تحقق من كتابة الرمزين بشكل صحيح');return;}
+  recoveryEl('adminRecoveryError').classList.remove('show');
+  setRecoveryBusy(true);
+  try{
+    const r=await callEdgeFunction('admin-recovery',{step:'reset',email,recoveryCode,totp,newPassword});
+    if(!r.ok){recoveryError(r.error||'تعذرت العملية، حاول لاحقًا');return;}
+    clearAdminRecovery();
+    recoveryEl('loginEmail').value=email;
+    recoveryEl('screenAdminRecovery').style.display='none';
+    recoveryEl('screenLogin').style.display='flex';
+    recoveryEl('loginErr').classList.remove('show');
+    recoveryEl('loginErr').textContent='بيانات الدخول غير صحيحة';
+    alert('تم تغيير كلمة المرور. سجّل الدخول من جديد.');
+  }catch{recoveryError('تعذّر الاتصال بالخادم');}
+  finally{setRecoveryBusy(false);recoveryEl('adminRecoveryPassword').value='';recoveryEl('adminRecoveryConfirm').value='';}
+};
 document.getElementById('btnLogin').onclick = async ()=>{
   const email = document.getElementById('loginEmail').value.trim().toLowerCase();
   const pass = document.getElementById('loginPass').value;
@@ -6035,6 +6132,10 @@ function refreshHeroVideo(){
   const el = document.getElementById(id);
   if(el) el.onclick = closeAdminApp;
 });
+// Dedicated admin entry: opens only the existing sign-in screen; never creates a session.
+if (new URLSearchParams(window.location.search).get('admin') === '1') {
+  openAdminApp();
+}
 </script>
 </body>
 </html>
