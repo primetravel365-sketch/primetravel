@@ -2939,6 +2939,8 @@ const TRIP_CITY_CODES = {
   'Sharjah':{cityId:742, countryId:9}, 'الشارقة':{cityId:742, countryId:9},
   'Riyadh':{cityId:789, countryId:82, provinceId:10838, districtId:0, searchValue:'19|789*19*789'},
   'الرياض':{cityId:789, countryId:82, provinceId:10838, districtId:0, searchValue:'19|789*19*789'},
+  'Cairo':{cityId:332, countryId:10, provinceId:10489, districtId:0, searchValue:'19|332*19*332*1'},
+  'القاهرة':{cityId:332, countryId:10, provinceId:10489, districtId:0, searchValue:'19|332*19*332*1'},
   'Istanbul':{cityId:532, countryId:89, provinceId:100573, districtId:0, searchValue:'19|532*19*532'},
   'إسطنبول':{cityId:532, countryId:89, provinceId:100573, districtId:0, searchValue:'19|532*19*532'},
 };
@@ -2958,8 +2960,10 @@ const HOTEL_PROVIDERS = [
   {name:'Booking.com', color:'#003580',
     // 31 أغسطس 2026: رابط CJ ده Deep Linking:Yes فعليًا (مؤكد من لوحة CJ) — بنلف رابط بحث حقيقي
     // (بمدينة/تاريخ الزائر) جوه باراميتر ?url= بدل ما نوديه للصفحة الرئيسية العامة بس.
-    urlFn:(city,ci,co)=>{
-      const dest = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(city)}&checkin=${ci}&checkout=${co}`;
+    urlFn:(city,ci,co,hotel)=>{
+      // Use the property name only for real inventory, never for generated demonstration hotels.
+      const query = hotel?.real && typeof hotel.name==='string' && hotel.name.trim() ? hotel.name.trim()+' '+city : city;
+      const dest = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(query)}&checkin=${ci}&checkout=${co}`;
       return `https://www.dpbolvw.net/click-101862803-17289006?url=${encodeURIComponent(dest)}`;
     },
     commission:{real:true, model:'percent', min:0.04, max:0.04, label:'4% من قيمة الإقامة المكتملة (CJ Affiliate)'}},
@@ -2977,10 +2981,10 @@ const HOTEL_PROVIDERS = [
       // Generated 2026-12-27, India campaign only (not deployed as booking URL): https://linksredirect.com/?cid=312013&source=linkkit&url=https%3A%2F%2Fwww.makemytrip.com%2Fhotels
       return dest;
     },
-    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: الهند فقط، دون Deep Link؛ الحملة الدولية متوقفة. Admitad: حملة APAC لا تشمل الإمارات؛ طلب دعم مفتوح لتأكيد أهلية الإحالات. تواصل مباشر مع MakeMyTrip بالبريد وواتساب، بانتظار القسم المختص. الرابط الهندي غير مستخدم.'},
+    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: الهند فقط، دون Deep Link؛ الحملة الدولية متوقفة. Admitad: حملة APAC لا تشمل الإمارات؛ طلب دعم مفتوح لتأكيد أهلية الإحالات. 28 ديسمبر 2026 — دعم واتساب أكد تصعيد طلب الشراكة لفريق myPartner؛ البوابة المرسلة للهند فقط وتطلب +91 وPAN. بانتظار تواصل فريق الشراكات للإمارات. الرابط الهندي غير مستخدم.'},
   {name:'Trip.com', color:'#2a67f4',
-    // 12 سبتمبر 2026: رابط بحث فندق حقيقي معبّى بالمدينة/التاريخ (لـ5 مدن مؤكدة: دبي، أبوظبي،
-    // الشارقة، الرياض، إسطنبول) — نفس معرّفات تتبع العمولة الأصلية (Allianceid/SID) مضافة على الرابط.
+    // رابط بحث فندق معبّى بالمدينة والتاريخ: دبي، أبوظبي، الشارقة، الرياض، إسطنبول، القاهرة.
+    // Cairo city ID and affiliate URL verified 2026-12-27; preserve the configured Allianceid/SID.
     urlFn:_tripHotelUrl,
     commission:{real:true, model:'percent', min:0.044, max:0.07, label:'4.4%–7% (Trip.com Affiliate)'}},
 ];
@@ -3103,7 +3107,7 @@ function openHotelDetail(hotelId){
     html += `<a href="${h.link}" target="_blank" rel="noopener" class="btn btn-ghost" style="display:inline-block; margin:8px 0 4px;">${currentLang==='ar'?'🔗 شاهد السعر المباشر على Google Hotels':'🔗 View live price on Google Hotels'}</a>`;
   }
 
-  html += `<div class="hd-section-title">${currentLang==='ar'?'أنواع الغرف المتاحة':'Available room types'}</div>`;
+  html += `<div class="hd-section-title">${currentLang==='ar'?'أمثلة لأنواع الغرف — تحقق من التوفر والأسعار لدى الشريك':'Example room types — check availability and prices with the partner'}</div>`;
   html += ROOM_TYPE_DEFS.map(rt=>{
     const price = Math.round(h.pricePerNight * rt.mult);
     const label = currentLang==='ar' ? ROOM_TYPE_LABELS[rt.key].ar : ROOM_TYPE_LABELS[rt.key].en;
@@ -3113,7 +3117,7 @@ function openHotelDetail(hotelId){
       <div class="rt-info">
         <h5>${label}</h5>
         <p>🛏️ ${beds} · 📐 ${rt.size}</p>
-        <div class="rt-tags"><span>${currentLang==='ar'?'إلغاء مجاني حتى 24 ساعة':'Free cancellation up to 24h'}</span><span>${currentLang==='ar'?'إفطار اختياري':'Breakfast optional'}</span></div>
+        <div class="rt-tags"><span>${currentLang==='ar'?'تحقق من شروط الإلغاء':'Check cancellation terms'}</span><span>${currentLang==='ar'?'تحقق من الإفطار':'Check breakfast options'}</span></div>
       </div>
       <div class="rt-price">
         <b>${fmtPrice(price)}</b><span>${currentLang==='ar'?'لليلة':'per night'}</span>
@@ -3180,10 +3184,10 @@ async function runHotelSearch(){
   const realProps = await fetchSerpApiHotels(cityQuery, checkin, checkout);
   if(realProps && realProps.length){
     hotelResults = realProps;
-    if(disclaimerEl){ disclaimerEl.textContent = t('hotel_real_disclaimer'); disclaimerEl.style.color='var(--green)'; disclaimerEl.style.background='rgba(39,174,96,.12)'; }
+    if(disclaimerEl){ disclaimerEl.textContent = t('hotel_real_disclaimer') + (currentLang==='ar'?' — أسعار المقارنة تقديرية وليست عروضًا مباشرة من الشركاء.':' — Partner comparison prices are estimates, not live partner offers.'); disclaimerEl.style.color=''; disclaimerEl.style.background=''; }
   } else {
     hotelResults = genHotels('hotel-'+destIdx+'-'+checkin+'-'+checkout, 8, cityLabel);
-    if(disclaimerEl){ disclaimerEl.textContent = t('price_disclaimer'); disclaimerEl.style.color=''; disclaimerEl.style.background=''; }
+    if(disclaimerEl){ disclaimerEl.textContent = currentLang==='ar'?'هذه أمثلة توضيحية وليست فنادق متاحة مؤكدة. ابحث لدى الشريك عن الفنادق والأسعار الحقيقية.':'These are illustrative examples, not verified available properties. Search the partner site for real hotels and prices.'; disclaimerEl.style.color=''; disclaimerEl.style.background=''; }
   }
   renderHotelResults();
 }
@@ -3221,7 +3225,7 @@ function renderHotelResults(){
       return {...p, price};
     });
     const cheapestPrice = Math.min(...rawProviders.map(p=>p.price));
-    const providers = sortWithDeepLinkPriority(rawProviders, cityLabel);
+    const providers = sortWithDeepLinkPriority(rawProviders, dest.cityEn);
     return `
     <div class="hotel-card">
       <img class="hotel-img" src="${h.img}" alt="" loading="lazy" style="cursor:pointer;" data-open-hotel="${h.id}">
@@ -3243,8 +3247,8 @@ function renderHotelResults(){
         ${providers.map(p=>`
           <div class="hotel-provider-row">
             <div class="hp-name" style="color:${p.color};">${p.name} ${referralPendingBadge(p)}</div>
-            <div class="hp-price">${fmtPrice(p.price)} <span style="font-size:10px; color:var(--dim); font-weight:400;">${currentLang==='ar'?'/ليلة':'/night'}</span></div>
-            <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(cityLabel, checkin, checkout)}" data-price="${p.price}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
+            <div class="hp-price">${fmtPrice(p.price)} <span style="font-size:10px; color:var(--dim); font-weight:400;">${currentLang==='ar'?'تقديري/ليلة':'est./night'}</span></div>
+            <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(dest.cityEn, checkin, checkout, h)}" data-price="${p.price}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
           </div>`).join('')}
       </div>
     </div>`;
@@ -3270,6 +3274,8 @@ function renderHotelResults(){
 // Reopen a hotel's provider comparison panel using a specific ROOM TYPE's price (called from the
 // hotel-details modal after the traveler picks Single/Double/Suite/Royal, instead of the base rate).
 function openHotelProviders(hotelId, roomPrice){
+  const h = hotelResults.find(x=>x.id===hotelId);
+  if(!h) return;
   const panel = document.getElementById('hp-'+hotelId);
   if(!panel){ showToast(currentLang==='ar'?'هذا الفندق مخفي حاليًا بسبب الفلاتر — عدّل الفلاتر وحاول مجددًا':'This hotel is hidden by current filters — adjust filters and try again'); return; }
   const destIdx = Number(document.getElementById('hotelDest').value);
@@ -3281,12 +3287,12 @@ function openHotelProviders(hotelId, roomPrice){
     const r = seededRand(hashStr(hotelId)+i*9.9);
     const price = Math.round(roomPrice * (1 + (r-0.4)*0.18));
     return {...p, price};
-  }), cityLabel);
+  }), dest.cityEn);
   panel.innerHTML = providers.map(p=>`
     <div class="hotel-provider-row">
       <div class="hp-name" style="color:${p.color};">${p.name} ${referralPendingBadge(p)}</div>
-      <div class="hp-price">${fmtPrice(p.price)} <span style="font-size:10px; color:var(--dim); font-weight:400;">${currentLang==='ar'?'/ليلة':'/night'}</span></div>
-      <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(cityLabel, checkin, checkout)}" data-price="${p.price}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
+      <div class="hp-price">${fmtPrice(p.price)} <span style="font-size:10px; color:var(--dim); font-weight:400;">${currentLang==='ar'?'تقديري/ليلة':'est./night'}</span></div>
+      <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(dest.cityEn, checkin, checkout, h)}" data-price="${p.price}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
     </div>`).join('');
   // إصلاح 18 أغسطس 2026: نفس إصلاح parseFloat أعلاه — القراءة الآن من data-price الخام بدل النص المنسّق.
   panel.querySelectorAll('[data-provider-url]').forEach(btn=>{
@@ -3761,7 +3767,7 @@ const PARTNERS = [
       const itinerary=from+'-'+to+'-'+d+(r?'_'+to+'-'+from+'-'+r:'');
       return 'https://ae.makemytrip.global/flight/search?tripType='+(r?'R':'O')+'&itinerary='+itinerary+'&paxType=A-1_C-0_I-0&cabinClass=E'+(r?'&forwardFlowRequired=true&mpo=&semType=':'')+'&intl=true&lang=eng';
     },
-    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: حملة الطيران 93 متوقفة؛ بديل CPC لبلجيكا فقط. لا توجد حملة طيران مناسبة في Admitad؛ تواصل مع MakeMyTrip بالبريد وواتساب، بانتظار فريق الشراكات. رابط البحث المباشر متاح دون عمولة حالياً.'},
+    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: حملة الطيران 93 متوقفة؛ بديل CPC لبلجيكا فقط. لا توجد حملة طيران مناسبة في Admitad؛ 28 ديسمبر 2026 — دعم واتساب أكد تصعيد الطلب لفريق myPartner؛ البوابة المرسلة للهند فقط وتطلب +91 وPAN. بانتظار تواصل الفريق المختص بالإمارات. رابط البحث المباشر متاح دون عمولة حالياً.'},
   {name:'Trip.com', logo:'https://logo.clearbit.com/trip.com', site:'https://www.trip.com/?Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942', type:'ota', trust:95, color:'#2a67f4',
     // 12 سبتمبر 2026: رابط بحث طيران حقيقي (اتأكد من بحث وهمي فعلي بعته أحمد) — بيستخدم أكواد IATA
     // عادية زي ما هي عندنا بالفعل، بدون أي خريطة مدن مطلوبة. نفس معرّفات تتبع العمولة الأصلية
@@ -3784,7 +3790,7 @@ const PARTNERS = [
       return `https://www.kqzyfj.com/click-101862803-17289007?url=${encodeURIComponent(dest)}`;
     },
     commission:{real:true, model:'flat', amount:2, currency:'USD', label:'من $2 لكل حجز طيران مكتمل (CJ Affiliate)'}},
-  {name:'Air India', logo:'https://logo.clearbit.com/airindia.com', site:'https://www.anrdoezrs.net/click-101862803-17098912', type:'ota', trust:90, color:'#d1032a', commission:{real:true, model:'percent', min:0.0075, max:0.0075, label:'0.75% من قيمة التذكرة (CJ Affiliate)'}},
+  {name:'Air India', logo:'https://logo.clearbit.com/airindia.com', site:'https://www.anrdoezrs.net/click-101862803-17098912', type:'ota', trust:90, color:'#d1032a', commission:{real:true, model:'percent', min:0.0075, max:0.0075, label:'0.75% من السعر الأساسي للرحلة الدولية (CJ Affiliate)؛ تقدير فقط'}, followUp:'27 ديسمبر 2026 — تمت مراسلة مدير البرنامج وفريق Air India للحصول على رابط نتائج البحث الرسمي، وتأكيد أهلية الخليج وعمولة الرحلات الداخلية. الحساب التقديري الحالي ليس عمولة مؤكدة.'},
   {name:'Kiwi.com', logo:'https://logo.clearbit.com/kiwi.com', site:'https://kiwi.tpm.lv/vEmIrA1K', type:'ota', trust:90, color:'#e5384d',
     // Official Travelpayouts Kiwi manual deep link; Links API does not support Kiwi.
     urlFn:(from,to,dep,ret)=>{
@@ -6116,7 +6122,7 @@ function commCommissionsHTML(){
       <li><b>Trip.com (طيران):</b> 0.5%–3% فقط — نسبة منخفضة نسبيًا في هذا القطاع تحديدًا</li>
       <li><b>MakeMyTrip (الطيران والفنادق):</b> الإحالة المباشرة متاحة دون عمولة حالياً؛ بانتظار موافقة الإمارات وتفعيل تتبع رسمي.</li>
       <li><b>Booking.com (فنادق):</b> 4% من قيمة الإقامة المكتملة (CJ Affiliate) — <b>Booking.com (طيران):</b> يبدأ من $2 ثابتة للحجز المكتمل (CJ Affiliate)</li>
-      <li><b>Air India (طيران):</b> 0.75% من قيمة التذكرة (CJ Affiliate)</li>
+      <li><b>Air India (طيران):</b> 0.75% من السعر الأساسي للرحلة الدولية (CJ Affiliate)؛ المبلغ الفعلي يحدده البرنامج</li>
       <li>باقي الشركات (Agoda, Expedia, Hotels.com, Skyscanner, Wego...) لا تُحتسب لها عمولة حتى تفعيل رابط تتبع صالح.</li>
     </ul>
     <p style="font-size:11px; color:var(--dim); margin-top:14px; background:var(--card2); border:1px dashed var(--border); border-radius:9px; padding:12px;">
@@ -6137,7 +6143,7 @@ function commPartnersHTML(){
           <td>${p.type==='hotel'?'فنادق':p.type==='ota'?'مكتب حجز':p.type==='airline_direct'?'شركة طيران (حجز مباشر)':p.type==='travel_extra'?'خدمة إضافية (تعويض/أنشطة)':'محرك بحث مقارنة'}</td>
           <td>${p.trust==null?"—":`${p.trust}%`}</td>
           <td>${isReal ? p.commission.label : '<span style="color:var(--dim);">—</span>'}</td>
-          <td><span class="pill ${isReal ? 'active' : 'inactive'}">${isReal ? 'رابط تتبع مُعدّ' : 'بانتظار الربط'}</span>${!isReal?`<br><small style="color:var(--dim);">${p.followUp||'متابعة الموافقة ورابط الإحالة المباشرة'}</small>`:''}</td>
+          <td><span class="pill ${isReal ? 'active' : 'inactive'}">${isReal ? 'رابط تتبع مُعدّ' : 'بانتظار الربط'}</span>${(!isReal||p.followUp)?`<br><small style="color:var(--dim);">${p.followUp||'متابعة الموافقة ورابط الإحالة المباشرة'}</small>`:''}</td>
         </tr>`;
         }).join('')}
       </tbody>
