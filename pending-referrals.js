@@ -22,7 +22,7 @@
     ['Expedia','https://www.expedia.com/','pending'],['Hotels.com','https://www.hotels.com/','pending'],
     ['Trip.com','https://ae.trip.com/hotels/','verify'],['MakeMyTrip','https://www.makemytrip.com/hotels','noDeep'],['EaseMyTrip','https://www.easemytrip.ae/hotels/','pending']
   ];
-  const canonical=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/com$/,'');
+  const canonical=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'').replace(/com$/,'');
   const getPartners=kind=>(kind==='hotel'?hotels:flights).map(([name,url,status])=>({name,url,status}));
   const partition=options=>{
     const direct=[],unlinked=[];
@@ -43,12 +43,13 @@
   // Curated official booking destinations, never inferred from a carrier name.
   // These are public airline pages, not selected-offer links or affiliate links.
   const carrierGroups=[
-    ['Air Arabia','https://www.airarabia.com/en/plan/reservation/book-flight',['Air Arabia','Air Arabia Abu Dhabi','Air Arabia Egypt','Air Arabia Maroc']],
-    ['Emirates','https://www.emirates.com/',['Emirates']],['Etihad Airways','https://www.etihad.com/',['Etihad','Etihad Airways']],
-    ['flydubai','https://www.flydubai.com/',['flydubai']],['EgyptAir','https://www.egyptair.com/',['EgyptAir','Egypt Air']],
-    ['Qatar Airways','https://www.qatarairways.com/',['Qatar Airways']],['Saudia','https://www.saudia.com/',['Saudia','Saudi Arabian Airlines']],
-    ['Turkish Airlines','https://www.turkishairlines.com/',['Turkish Airlines']],['Royal Jordanian','https://www.rj.com/',['Royal Jordanian']],
-    ['Air India','https://www.airindia.com/',['Air India']],['Jazeera Airways','https://www.jazeeraairways.com/',['Jazeera','Jazeera Airways']],
+    ['Air Arabia','https://www.airarabia.com/en/plan/reservation/book-flight',['Air Arabia','Air Arabia Abu Dhabi','Air Arabia Egypt','Air Arabia Maroc','العربية للطيران','العربية للطيران أبوظبي','طيران العربية','العربية للطيران أبو ظبي']],
+    ['Emirates','https://www.emirates.com/',['Emirates','طيران الإمارات']],['Etihad Airways','https://www.etihad.com/',['Etihad','Etihad Airways','الاتحاد للطيران','طيران الاتحاد']],
+    ['flydubai','https://www.flydubai.com/',['flydubai','فلاي دبي']],['EgyptAir','https://www.egyptair.com/',['EgyptAir','Egypt Air','مصر للطيران','مصر للطيران الجوية','الخطوط الجوية المصرية']],
+    ['Nile Air','https://www.nileair.com/',['Nile Air','النيل للطيران','طيران النيل']],
+    ['Qatar Airways','https://www.qatarairways.com/',['Qatar Airways','الخطوط القطرية','الخطوط الجوية القطرية']],['Saudia','https://www.saudia.com/',['Saudia','Saudi Arabian Airlines','الخطوط الجوية العربية السعودية','الخطوط السعودية','السعودية']],
+    ['Turkish Airlines','https://www.turkishairlines.com/',['Turkish Airlines','الخطوط الجوية التركية','الخطوط التركية']],['Royal Jordanian','https://www.rj.com/',['Royal Jordanian','الملكية الأردنية']],
+    ['Air India','https://www.airindia.com/',['Air India','طيران الهند','الخطوط الجوية الهندية']],['Jazeera Airways','https://www.jazeeraairways.com/',['Jazeera','Jazeera Airways','طيران الجزيرة','الجزيرة للطيران']],
     ['Kuwait Airways','https://www.kuwaitairways.com/',['Kuwait Airways']],['Gulf Air','https://www.gulfair.com/',['Gulf Air']],
     ['Oman Air','https://www.omanair.com/',['Oman Air']],['SalamAir','https://www.salamair.com/',['SalamAir','Salam Air']],
     ['flynas','https://www.flynas.com/',['flynas','Fly Nas']],['KLM','https://www.klm.com/',['KLM','KLM Royal Dutch Airlines']],

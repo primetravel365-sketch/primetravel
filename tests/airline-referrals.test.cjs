@@ -24,3 +24,12 @@ test('EgyptAir and Air Arabia are retained as pending additional partners',()=>{
  const {getPartners}=require('../pending-referrals.js');const p=getPartners('flight');
  for(const name of ['EgyptAir','Air Arabia'])assert.equal(p.find(x=>x.name===name).status,'pending');
 });
+test('Arabic provider names map to the official carrier without collapsing distinct airlines',()=>{
+ const {carrierInfo,carrierOffers}=require('../pending-referrals.js');
+ assert.equal(carrierInfo('مصر للطيران').key,carrierInfo('EgyptAir').key);
+ assert.equal(carrierInfo('العربية للطيران').key,carrierInfo('Air Arabia').key);
+ assert.notEqual(carrierInfo('شركة غير معروفة ١').key,carrierInfo('شركة أخرى').key);
+ const r=carrierOffers([{segments:[{airline:'مصر للطيران'}]}],[offer('EgyptAir')]);
+ assert.equal(r.carriers[0].offers.length,1);
+ assert.equal(r.carriers[0].url,'https://www.egyptair.com/');
+});
