@@ -28,6 +28,10 @@ function safeAction(r) {
     return {url:u.href,post_data:body,kind:'selected_offer_redirect',affiliateStatus:'unverified'};
   } catch {return null;}
 }
+function safeLogo(value){
+  if(typeof value!=='string')return '';
+  try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='www.gstatic.com'&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/flights\/airline_logos\/[0-9]+px\/[A-Za-z0-9_-]+\.png$/.test(u.pathname)?u.href:'';}catch{return '';}
+}
 function normalize(data,q) {
   const base={source:'SerpApi / Google Flights',currency:q.currency,retrievedAt:new Date().toISOString()};
   if(q.booking_token){
@@ -44,7 +48,7 @@ function normalize(data,q) {
   }
   const flights=[...(Array.isArray(data.best_flights)?data.best_flights:[]),...(Array.isArray(data.other_flights)?data.other_flights:[])].flatMap(f=>{
     if(!Number.isFinite(f.price)||f.price<=0||!Array.isArray(f.flights)||!f.flights.length)return [];
-    const segments=f.flights.map(s=>({airline:s.airline||'',number:s.flight_number||'',from:s.departure_airport?.id||'',to:s.arrival_airport?.id||'',depart:s.departure_airport?.time||'',arrive:s.arrival_airport?.time||'',minutes:Number.isFinite(s.duration)?s.duration:null}));
+    const segments=f.flights.map(s=>({airline:s.airline||'',logo:safeLogo(s.airline_logo),number:s.flight_number||'',from:s.departure_airport?.id||'',to:s.arrival_airport?.id||'',depart:s.departure_airport?.time||'',arrive:s.arrival_airport?.time||'',minutes:Number.isFinite(s.duration)?s.duration:null}));
     if(segments.some(s=>!s.from||!s.to||!s.depart||!s.arrive))return [];
     const start=q.departure_token?q.destination:q.origin, end=q.departure_token?q.origin:q.destination;
     if(segments[0].from!==start||segments.at(-1).to!==end)return [];
@@ -83,3 +87,4 @@ module.exports=handler;
 module.exports.validate=validate;
 module.exports.normalize=normalize;
 module.exports.safeAction=safeAction;
+module.exports.safeLogo=safeLogo;

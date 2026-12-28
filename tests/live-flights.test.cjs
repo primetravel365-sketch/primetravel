@@ -35,3 +35,10 @@ test('no affiliate status is invented for Awin partners in provider data',()=>{
  assert.equal(result.options[0].affiliateStatus,'unverified');
  assert.equal(result.options[1].referralStatus,'unavailable');
 });
+
+test('only provider airline logo URLs from approved host and path are returned',()=>{
+ const good='https://www.gstatic.com/flights/airline_logos/70px/G9.png';
+ const f=normalize({best_flights:[{price:1200,flights:[{...s,airline_logo:good}],departure_token:'abc='}]},q).flights[0];
+ assert.equal(f.segments[0].logo,good);
+ for(const bad of ['https://www.gstatic.com.evil.com/flights/airline_logos/70px/G9.png','https://www.gstatic.com/other.png','https://user@www.gstatic.com/flights/airline_logos/70px/G9.png','javascript:alert(1)'])assert.equal(handler.safeLogo(bad),'');
+});
