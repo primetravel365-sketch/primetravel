@@ -2994,6 +2994,7 @@ const HOTEL_PROVIDERS = [
     // Cairo city ID and affiliate URL verified 2026-12-27; preserve the configured Allianceid/SID.
     urlFn:_tripHotelUrl,
     commission:{real:true, model:'percent', min:0.044, max:0.07, label:'4.4%–7% (Trip.com Affiliate)'}, followUp:'28 ديسمبر 2026 — Mitgo #25749: شروط المعلن تحدد أهلية Metasearch؛ لا موافقة جديدة لبرنامج Trip.com WW (23733) عبر Admitad؛ فحص الحساب: الإمارات مدعومة، Deep Link، فنادق 5.50% وطيران دولي 1%؛ Content site مسموح لكن Comparison Shopping System غير مدرج. الإحالة الحالية عبر Trip.com Affiliate تبقى كما هي.'},
+  {name:'EaseMyTrip', color:'#2196f3', site:'https://www.easemytrip.ae/hotels/', urlFn:()=> 'https://www.easemytrip.ae/hotels/', quoteUnavailable:true, commission:{real:false}, followUp:'28 ديسمبر 2026 — رابط حجز إماراتي رسمي دون تتبع؛ Cuelinks: الحملات متوقفة وتستهدف الهند. مطلوب اعتماد Metasearch الإمارات للطيران والفنادق، Deep Link ومعرّف تتبع، وتأكيد أهلية الحجز الشخصي قبل احتساب أي عمولة. لم يُعتمد رابط بحث الفندق المعبأ بعد.'},
 ];
 /* 12 سبتمبر 2026 (بطلب أحمد): الشركات اللي عندها فعلًا Deep Link حقيقي (رابط بحث معبّى بمسار/تاريخ/
    مدينة الزائر الفعلي، مش مجرد رابط تتبع ثابت) بتظهر أولًا فى قائمة "احجز الآن" — مرتبة بينها من
@@ -3011,7 +3012,7 @@ function referralPriority(p, city){
   return 2;
 }
 function sortWithDeepLinkPriority(list, city){
-  return [...list].sort((a,b)=>referralPriority(a,city)-referralPriority(b,city) || a.price-b.price);
+  return [...list].sort((a,b)=>referralPriority(a,city)-referralPriority(b,city) || (a.price??Infinity)-(b.price??Infinity));
 }
 function referralPendingBadge(p){
   if(p.isRealAgent || p.isAirlineDirect || p.commission?.real) return '';
@@ -3229,9 +3230,9 @@ function renderHotelResults(){
     const rawProviders = HOTEL_PROVIDERS.map((p,i)=>{
       const r = seededRand(hashStr(h.id)+i*9.9);
       const price = Math.round(h.pricePerNight * (1 + (r-0.4)*0.18));
-      return {...p, price};
+      return {...p, price:p.quoteUnavailable ? null : price};
     });
-    const cheapestPrice = Math.min(...rawProviders.map(p=>p.price));
+    const cheapestPrice = Math.min(...rawProviders.filter(p=>p.price!=null).map(p=>p.price));
     const providers = sortWithDeepLinkPriority(rawProviders, dest.cityEn);
     return `
     <div class="hotel-card">
@@ -3254,8 +3255,8 @@ function renderHotelResults(){
         ${providers.map(p=>`
           <div class="hotel-provider-row">
             <div class="hp-name" style="color:${p.color};">${p.name} ${referralPendingBadge(p)}</div>
-            <div class="hp-price">${fmtPrice(p.price)} <span style="font-size:10px; color:var(--dim); font-weight:400;">${currentLang==='ar'?'تقديري/ليلة':'est./night'}</span></div>
-            <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(dest.cityEn, checkin, checkout, h, getHotelOccupancy())}" data-price="${p.price}" data-estimate-base="${h.real ? p.price * nightsBetween(checkin, checkout) * getHotelOccupancy().rooms : 0}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
+            <div class="hp-price">${p.quoteUnavailable ? (currentLang==='ar'?'تحقق لدى الشريك':'Check partner site') : fmtPrice(p.price)} ${p.quoteUnavailable ? '' : `<span style="font-size:10px; color:var(--dim); font-weight:400;">${currentLang==='ar'?'تقديري/ليلة':'est./night'}</span>`}</div>
+            <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(dest.cityEn, checkin, checkout, h, getHotelOccupancy())}" data-price="${p.price??0}" data-estimate-base="${h.real && !p.quoteUnavailable ? p.price * nightsBetween(checkin, checkout) * getHotelOccupancy().rooms : 0}">${p.quoteUnavailable?(currentLang==='ar'?'ابحث لدى الشريك':'Search partner'):(currentLang==='ar'?'احجز الآن':'Book now')}</button>
           </div>`).join('')}
       </div>
     </div>`;
@@ -3293,13 +3294,13 @@ function openHotelProviders(hotelId, roomPrice){
   const providers = sortWithDeepLinkPriority(HOTEL_PROVIDERS.map((p,i)=>{
     const r = seededRand(hashStr(hotelId)+i*9.9);
     const price = Math.round(roomPrice * (1 + (r-0.4)*0.18));
-    return {...p, price};
+    return {...p, price:p.quoteUnavailable ? null : price};
   }), dest.cityEn);
   panel.innerHTML = providers.map(p=>`
     <div class="hotel-provider-row">
       <div class="hp-name" style="color:${p.color};">${p.name} ${referralPendingBadge(p)}</div>
-      <div class="hp-price">${fmtPrice(p.price)} <span style="font-size:10px; color:var(--dim); font-weight:400;">${currentLang==='ar'?'تقديري/ليلة':'est./night'}</span></div>
-      <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(dest.cityEn, checkin, checkout, h, getHotelOccupancy())}" data-price="${p.price}" data-estimate-base="${h.real ? p.price * nightsBetween(checkin, checkout) * getHotelOccupancy().rooms : 0}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
+      <div class="hp-price">${p.quoteUnavailable ? (currentLang==='ar'?'تحقق لدى الشريك':'Check partner site') : fmtPrice(p.price)} ${p.quoteUnavailable ? '' : `<span style="font-size:10px; color:var(--dim); font-weight:400;">${currentLang==='ar'?'تقديري/ليلة':'est./night'}</span>`}</div>
+      <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(dest.cityEn, checkin, checkout, h, getHotelOccupancy())}" data-price="${p.price??0}" data-estimate-base="${h.real && !p.quoteUnavailable ? p.price * nightsBetween(checkin, checkout) * getHotelOccupancy().rooms : 0}">${p.quoteUnavailable?(currentLang==='ar'?'ابحث لدى الشريك':'Search partner'):(currentLang==='ar'?'احجز الآن':'Book now')}</button>
     </div>`).join('');
   // إصلاح 18 أغسطس 2026: نفس إصلاح parseFloat أعلاه — القراءة الآن من data-price الخام بدل النص المنسّق.
   panel.querySelectorAll('[data-provider-url]').forEach(btn=>{
@@ -3836,6 +3837,20 @@ const PARTNERS = [
   {name:'AirHelp', logo:'https://logo.clearbit.com/airhelp.com', site:'https://airhelp.tpm.lv/6VRTqRcp', type:'travel_extra', trust:89, color:'#6c5ce7', commission:{real:true, model:'percent', min:0.15, max:0.166, label:'15%–16.6% (Travelpayouts) — على أتعاب نجاح AirHelp، وليس على سعر التذكرة'}},
   {name:'Compensair', logo:'https://logo.clearbit.com/compensair.com', site:'https://compensair.tpm.lv/XcIcVn2N', type:'travel_extra', trust:87, color:'#00b894', commission:{real:true, model:'flat', amount:34, currency:'AED', label:'ثابت €5–12 لكل مطالبة تعويض ناجحة (Travelpayouts) ≈ 34 د.إ (سعر صرف تقريبي وقت الإضافة)'}},
   {name:'KKday', logo:'https://logo.clearbit.com/kkday.com', site:'https://kkday.tpm.lv/oh4oYOwY', type:'travel_extra', trust:90, color:'#00b1c7', commission:{real:true, model:'percent', min:0.01, max:0.05, label:'1%–5% من قيمة حجز النشاط/التجربة (Travelpayouts)'}},
+  {name:'EaseMyTrip', logo:null, site:'https://www.easemytrip.ae/flights/', type:'ota', trust:null, color:'#2196f3', quoteUnavailable:true,
+    // Round-trip AUH/CAI search format observed with live AED results; fallback on other routes until verified.
+    urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
+      const fallback='https://www.easemytrip.ae/flights/';
+      const places={AUH:'AUH-Abu Dhabi-United Arab Emirates',CAI:'CAI-Cairo-Egypt'};
+      const from=places[String(fromIata||'').toUpperCase()], to=places[String(toIata||'').toUpperCase()];
+      const date=iso=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||'')) return ''; const [y,m,d]=iso.split('-'); return d+'/'+m+'/'+y;};
+      const d=date(dep), r=date(ret);
+      if(!from||!to||!d||!r||from===to||ret<dep) return fallback;
+      const px=[pax.adults,pax.children,pax.infants].map(Number);
+      if(px.some(n=>!Number.isInteger(n)||n<0||n>9)||px[0]<1||px[0]+px[1]+px[2]>9||px[2]>px[0]) return fallback;
+      return 'https://www.easemytrip.ae/flight-search/listing?srch='+encodeURIComponent(from+'|'+to+'|'+d+'-'+r)+'&px='+px.join('-')+'&cbn=0&ar=undefined&isow=false&lang=en-us&CouponCode=&isFml=false&IsDoubleSeat=false&CCODE=IN&curr=INR&apptype=B2C';
+    },
+    commission:{real:false}, followUp:'28 ديسمبر 2026 — رابط حجز إماراتي رسمي دون تتبع؛ Cuelinks: الحملات متوقفة وتستهدف الهند. مطلوب اعتماد Metasearch الإمارات للطيران والفنادق، Deep Link ومعرّف تتبع، وتأكيد أهلية الحجز الشخصي قبل احتساب أي عمولة.'},
 ];
 
 /* ============================================================
@@ -4524,7 +4539,7 @@ function renderPriceOptionsList(basePrice, fOut, fIn, fromAp, toAp, depVal, retV
   const otaOptions = PARTNERS.filter(p=>p.type!=='travel_extra').map((p,i)=>{
     let liveUrl = p.site;
     if (p.urlFn) { try{ liveUrl = p.urlFn(fromAp.code, toAp.code, depVal, retVal, {...paxState}) || p.site; }catch(_e){ liveUrl = p.site; } }
-    return {...p, site: liveUrl, price: Math.round(basePrice * (1 + i*0.012 + (i%3)*0.004))};
+    return {...p, site: liveUrl, price: p.quoteUnavailable ? null : Math.round(basePrice * (1 + i*0.012 + (i%3)*0.004))};
   });
   // ⚠️ إصلاح 13 سبتمبر 2026: لو رحلة الذهاب والعودة بشركتين مختلفتين (مثلاً الاتحاد ذهاب + العربية
   // عودة)، كان الكود القديم بيبني رابط "رحلة ذهاب وعودة كاملة" لكل شركة لوحدها — يعني بيفتح "رحلة
@@ -4585,8 +4600,8 @@ function renderPriceOptionsList(basePrice, fOut, fIn, fromAp, toAp, depVal, retV
         : o.isRealAgent
         ? `${partnerBadge(o,26)}<b>${o.name}</b><span class="partner-note" style="background:rgba(39,174,96,.15); color:var(--green);">${o.isRoundTripReal ? (currentLang==='ar'?'سعر حقيقي — تبويبين (ذهاب+عودة)':'Real price — 2 tabs (there & back)') : (currentLang==='ar'?'سعر ورابط حجز حقيقي':'Real price & booking link')}</span>`
         : `${partnerBadge(o,26)}<b>${o.name}</b> ${o.note?`<span class="partner-note">${currentLang==='ar'?'دفع بالتقسيط':'Pay later'}</span>`:''} ${referralPendingBadge(o)}`}</div>
-      <div class="p-price">${fmtPrice(o.price)}</div>
-      <button class="choose-btn" data-partner="${o.name}" data-source="${o.isRealAgent?'agent':'flight'}" data-price="${o.price}" data-site="${o.site}" data-secondary-site="${o.secondarySite||''}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
+      <div class="p-price">${o.quoteUnavailable?(currentLang==='ar'?'تحقق لدى الشريك':'Check partner site'):fmtPrice(o.price)}</div>
+      <button class="choose-btn" data-partner="${o.name}" data-source="${o.isRealAgent?'agent':'flight'}" data-price="${o.price??0}" data-site="${o.site}" data-secondary-site="${o.secondarySite||''}">${o.quoteUnavailable?(currentLang==='ar'?'ابحث لدى الشريك':'Search partner'):(currentLang==='ar'?'احجز الآن':'Book now')}</button>
     </div>`).join('');
   document.querySelectorAll('.choose-btn').forEach(btn=>{
     btn.onclick = ()=>{
