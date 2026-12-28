@@ -5980,6 +5980,7 @@ document.querySelectorAll('.nav-item[data-panel]').forEach(item=>{
 
 document.getElementById('btnLogout').onclick = ()=>{
   commissionsUnlockedThisSession = false;
+  window.PrimeTravelAffiliateReview?.clear();
   sessionToken = null; commissionsToken = null;
   trackingClicks = []; trackingCommissions = [];
   document.getElementById('shell').classList.remove('open');
@@ -6155,8 +6156,39 @@ function commCommissionsHTML(){
       الشريك نفسه، ويظهر في لوحته الخاصة (Cuelinks / Trip.com Affiliate / Travelpayouts) وليس هنا.
     </p>`;
 }
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='affiliateReviewFile'||!commissionsUnlockedThisSession||!commissionsToken)return;
+  const file=e.target.files?.[0];if(!file)return;
+  const session=commissionsToken;
+  try{
+    if(file.size>750000)throw Error('حجم الملف كبير');
+    const contents=await file.text();
+    if(!commissionsUnlockedThisSession||commissionsToken!==session)return;
+    window.PrimeTravelAffiliateReview.load(contents);renderCommSubtab('partners');showToast('تم تحميل سجل المراجعة لهذه الجلسة');
+  }catch{showToast('تعذر قراءة ملف المراجعة — تحقق من الملف');}
+});
+document.addEventListener('click',e=>{
+  if(e.target.id!=='affiliateReviewClear'||!commissionsUnlockedThisSession||!commissionsToken)return;
+  window.PrimeTravelAffiliateReview?.clear();renderCommSubtab('partners');
+});
 function commPartnersHTML(){
+  if(!commissionsUnlockedThisSession || !commissionsToken) return '<p>افتح قسم العمولات المخصص للإدارة أولاً.</p>';
+  const review=window.PrimeTravelAffiliateReview;
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const membership={approved:'مقبول في الحساب',approved_email:'موافقة بالبريد',contacted:'متابعة مدير البرنامج',historical:'إعداد سابق — يحتاج تدقيق',pending:'بانتظار الموافقة',paused:'متوقف',rejected:'مرفوض عبر المسار السابق',deferred:'متابعة لاحقة'};
+  const link={regional_home:'رابط تتبع إقليمي عام',general:'رابط تتبع عام',configured_search:'رابط بحث مُعدّ سابقًا',configured_general:'رابط عام مُعدّ سابقًا',public_search:'بحث عام دون تتبع',public:'رابط عام دون تتبع',none:'لا ينطبق'};
+  const audit=review?review.list().map(r=>{
+    const candidate=r.candidate;
+    return `<tr><td><b>${esc(r.name)}</b><br><small>${esc(r.kind==='flight'?'طيران':r.kind==='hotel'?'فنادق':'حساب')}</small></td><td>${esc(r.network)}</td><td>${esc(membership[r.membership])}</td><td>${esc(link[r.link])}${r.rate?`<br><small>${esc(r.rate)} · ${esc(r.cookieDays||"—")} يوم</small>`:''}${candidate?`<br><small dir="ltr" style="overflow-wrap:anywhere;user-select:all;display:block;">${esc(candidate)}</small>`:''}</td><td><span class="pill inactive">لم يُثبت تتبع العرض المحدد</span><br><small>${esc(r.next)}</small><br><small>${esc(r.reviewed)}</small></td></tr>`;
+  }).join(''):'';
   return `
+    <h3 style="margin:0 0 10px;">سجل متابعة اعتماد الإحالات</h3>
+    <p style="font-size:12px;color:var(--dim);margin:0 0 12px;">فصل الموافقة على البرنامج عن رابط البحث وعن إثبات تتبع الحجز. روابط Awin هنا للمراجعة فقط — لا تنقر للاختبار أو تحتسب عمولة قبل اعتماد الشريك. لا تُحذف الجهات المعلقة من نتائج المقارنة.</p>
+    <p style="font-size:12px;color:var(--dim);">استورد ملف المراجعة الخاص بك من جهازك. يُعرض في هذه الجلسة فقط ولا يُرسل إلى الخادم.</p>
+    <input id="affiliateReviewFile" type="file" accept=".json,application/json" aria-label="استيراد سجل مراجعة الشركاء">
+    <button id="affiliateReviewClear" type="button" class="btn btn-ghost">مسح السجل من هذه الجلسة</button>
+    <div style="overflow-x:auto;"><table class="data"><thead><tr><th>الشريك</th><th>الشبكة</th><th>الاشتراك</th><th>حالة الرابط</th><th>المتابعة والتتبع</th></tr></thead><tbody>${audit||'<tr><td colspan="5">لم يُستورد سجل المراجعة بعد.</td></tr>'}</tbody></table></div>
+    <h3 style="margin:18px 0 10px;">الروابط الموجودة سابقًا في إعدادات الموقع</h3>
     <table class="data">
       <thead><tr><th>الشريك</th><th>النوع</th><th>الثقة</th><th>العمولة الحقيقية</th><th>الحالة</th></tr></thead>
       <tbody>
@@ -6167,7 +6199,7 @@ function commPartnersHTML(){
           <td>${p.type==='hotel'?'فنادق':p.type==='ota'?'مكتب حجز':p.type==='airline_direct'?'شركة طيران (حجز مباشر)':p.type==='travel_extra'?'خدمة إضافية (تعويض/أنشطة)':'محرك بحث مقارنة'}</td>
           <td>${p.trust==null?"—":`${p.trust}%`}</td>
           <td>${isReal ? p.commission.label : '<span style="color:var(--dim);">—</span>'}</td>
-          <td><span class="pill ${isReal ? 'active' : 'inactive'}">${isReal ? 'رابط تتبع مُعدّ' : 'بانتظار الربط'}</span>${(!isReal||p.followUp)?`<br><small style="color:var(--dim);">${p.followUp||'متابعة الموافقة ورابط الإحالة المباشرة'}</small>`:''}</td>
+          <td><span class="pill ${isReal ? 'active' : 'inactive'}">${isReal ? 'رابط مُعدّ سابقًا — غير مثبت' : 'بانتظار الربط'}</span>${(!isReal||p.followUp)?`<br><small style="color:var(--dim);">${p.followUp||'متابعة الموافقة ورابط الإحالة المباشرة'}</small>`:''}</td>
         </tr>`;
         }).join('')}
       </tbody>
@@ -6332,6 +6364,7 @@ if (new URLSearchParams(window.location.search).get('admin') === '1') {
   openAdminApp();
 }
 </script>
+<script src="/affiliate-review.js"></script>
 <script src="/pending-referrals.js"></script>
 <script src="/live-search.js"></script>
 </body>

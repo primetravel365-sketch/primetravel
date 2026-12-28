@@ -5,3 +5,6 @@ Based on production commit 7bd6a7f726428d7f79ccfa05f5e9ad00694a29f7. Do not merg
 Configure only in a protected Vercel Preview, never Production: SERPAPI_KEY (existing secret), LIVE_FLIGHTS_ENABLED=true and HOTELS_LIVE_ENABLED=true. API rejects non-preview execution and when account quota is <=15. Quota guard is not a distributed atomic rate limiter; do not open this preview publicly or enable paid overage. Check current deployment protection and redeploy after environment updates. No database migration.
 
 Test: node --test tests/live-flights.test.cjs tests/live-hotels.test.cjs. Browser smoke test uses fixtures, not real inventory; requires Playwright and Chromium. Real API and provider redirects require separate deployment QA.
+
+
+Affiliate audit: the commissions/partners view now separates membership, configured link, exact-offer approval and verified attribution. The admin can import a private local review JSON held only in browser memory; no account records are bundled or sent to the server. The imported text is informational only and never used as selected-offer URLs. Existing public/legacy referral options remain available at the end; no new affiliate routing, no production credentials or changes to Supabase. The admin view remains inaccessible in this protected preview because production auth is disabled. Test: node --test tests/*.test.cjs.
