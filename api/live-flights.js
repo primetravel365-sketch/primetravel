@@ -1,0 +1,85 @@
+// Preview-only Google Flights via SerpApi. Never returns synthetic fares.
+const AIRPORT = /^[A-Z]{3}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CURRENCIES = new Set('AED SAR USD EUR EGP TRY KWD QAR GBP INR OMR BHD JOD KRW JPY CNY AUD CAD CHF RUB PKR BDT PHP IDR MYR THB ZAR NGN SGP'.split(' '));
+const LANGS = new Set(['ar','en','tr','fr','ur']);
+const tok = v => typeof v === 'string' && v.length <= 12000 && /^[A-Za-z0-9_+=/.-]+$/.test(v);
+function validate(q, today = new Date().toISOString().slice(0,10)) {
+  const validDate = v => typeof v==='string' && DATE.test(v) && !isNaN(Date.parse(v+'T00:00:00Z')) && new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+  const {origin,destination,departure_date,return_date='',currency='AED',lang='ar',cabin='1',adults='1',children='0',infants='0',departure_token='',booking_token=''} = q;
+  if(!AIRPORT.test(origin||'') || !AIRPORT.test(destination||'') || origin===destination || !validDate(departure_date) || departure_date<today || (return_date && (!validDate(return_date)||return_date<departure_date))) return null;
+  if(!CURRENCIES.has(currency)||!LANGS.has(lang)||!['1','2','3','4'].includes(cabin)) return null;
+  if(![adults,children,infants].every(x=>typeof x==='string'&&/^[0-9]$/.test(x))||+adults<1||+infants>+adults||+adults + +children + +infants>9) return null;
+  if((departure_token && (!return_date||!tok(departure_token)))||(booking_token&&!tok(booking_token))||(departure_token&&booking_token))return null;
+  return {origin,destination,departure_date,return_date,currency,lang,cabin,adults,children,infants,departure_token,booking_token};
+}
+function safeAction(r) {
+  if(!r || typeof r.url!=='string') return null;
+  try {
+    const u=new URL(r.url);
+    // Only a documented Google Flights redirect, never an arbitrary URL supplied by a client.
+    if(u.protocol!=='https:'||u.hostname!=='www.google.com'||u.port||u.username||u.password||u.pathname!=='/travel/clk/f')return null;
+    if(r.post_data!=null && (typeof r.post_data!=='string'||r.post_data.length>30000))return null;
+    // Only a provider-generated request, not a hand-built affiliate URL.
+    const body=r.post_data||'';
+    if(body && (!body.includes('=') || /[\r\n\x00]/.test(body)))return null;
+    // A bare Google path cannot identify an offer.
+    if(!body && !u.search)return null;
+    return {url:u.href,post_data:body,kind:'selected_offer_redirect',affiliateStatus:'unverified'};
+  } catch {return null;}
+}
+function normalize(data,q) {
+  const base={source:'SerpApi / Google Flights',currency:q.currency,retrievedAt:new Date().toISOString()};
+  if(q.booking_token){
+    const options=(Array.isArray(data.booking_options)?data.booking_options:[]).flatMap(o=>{
+      // Do not pretend separate tickets are a single bookable offer.
+      if(o.separate_tickets)return [];
+      const t=o.together;
+      if(!t || typeof t.book_with!=='string'||!Number.isFinite(t.price)||t.price<=0)return [];
+      const action=safeAction(t.booking_request);
+      return [{agent:t.book_with,price:t.price,action,referralStatus:action?'selected_offer':'unavailable',affiliateStatus:'unverified'}];
+    // A redirectable offer is more useful than a cheaper quote with no booking path.
+    }).sort((a,b)=>Number(Boolean(b.action))-Number(Boolean(a.action))||a.price-b.price);
+    return {...base,stage:'booking',options};
+  }
+  const flights=[...(Array.isArray(data.best_flights)?data.best_flights:[]),...(Array.isArray(data.other_flights)?data.other_flights:[])].flatMap(f=>{
+    if(!Number.isFinite(f.price)||f.price<=0||!Array.isArray(f.flights)||!f.flights.length)return [];
+    const segments=f.flights.map(s=>({airline:s.airline||'',number:s.flight_number||'',from:s.departure_airport?.id||'',to:s.arrival_airport?.id||'',depart:s.departure_airport?.time||'',arrive:s.arrival_airport?.time||'',minutes:Number.isFinite(s.duration)?s.duration:null}));
+    if(segments.some(s=>!s.from||!s.to||!s.depart||!s.arrive))return [];
+    const start=q.departure_token?q.destination:q.origin, end=q.departure_token?q.origin:q.destination;
+    if(segments[0].from!==start||segments.at(-1).to!==end)return [];
+    return [{price:f.price,duration:Number.isFinite(f.total_duration)?f.total_duration:null,segments,departure_token:tok(f.departure_token)?f.departure_token:'',booking_token:tok(f.booking_token)?f.booking_token:''}];
+  }).filter(f=>q.return_date&&!q.departure_token?f.departure_token:f.booking_token).sort((a,b)=>a.price-b.price);
+  return {...base,stage:q.return_date&&!q.departure_token?'outbound':q.return_date?'return':'one-way',flights};
+}
+const handler=async(req,res)=>{
+  res.setHeader('Cache-Control','no-store');
+  if(req.method!=='GET')return res.status(405).json({error:'method_not_allowed'});
+  // The default and production states are intentionally disabled. Use Vercel protected Preview.
+  if(process.env.LIVE_FLIGHTS_ENABLED!=='true'||process.env.VERCEL_ENV!=='preview')return res.status(503).json({error:'preview_disabled'});
+  const q=validate(req.query||{});
+  if(!q)return res.status(400).json({error:'invalid_search'});
+  const key=process.env.SERPAPI_KEY;
+  if(!key)return res.status(503).json({error:'provider_not_configured'});
+  try {
+    const quota=await fetch('https://serpapi.com/account.json?'+new URLSearchParams({api_key:key}),{signal:AbortSignal.timeout(6000)});
+    if(!quota.ok)return res.status(503).json({error:'quota_unavailable'});
+    const a=await quota.json();
+    // Fail closed rather than exhaust the shared hotel/search plan. Not an atomic concurrency limit.
+    const remaining=Number.isFinite(a.plan_searches_left)?a.plan_searches_left:a.total_searches_left;
+    if(!Number.isFinite(remaining)||remaining<=15)return res.status(429).json({error:'quota_paused'});
+    const p=new URLSearchParams({engine:'google_flights',api_key:key,departure_id:q.origin,arrival_id:q.destination,outbound_date:q.departure_date,type:q.return_date?'1':'2',currency:q.currency,hl:q.lang,gl:'ae',travel_class:q.cabin,adults:q.adults,children:q.children,infants_on_lap:q.infants});
+    if(q.return_date)p.set('return_date',q.return_date);
+    if(q.departure_token)p.set('departure_token',q.departure_token);
+    if(q.booking_token)p.set('booking_token',q.booking_token);
+    const response=await fetch('https://serpapi.com/search.json?'+p,{signal:AbortSignal.timeout(25000)});
+    if(!response.ok)return res.status(response.status===429?429:502).json({error:'provider_unavailable'});
+    const data=await response.json();
+    if(data.error)return res.status(502).json({error:'provider_unavailable'});
+    return res.status(200).json(normalize(data,q));
+  } catch {return res.status(502).json({error:'provider_unavailable'});}
+};
+module.exports=handler;
+module.exports.validate=validate;
+module.exports.normalize=normalize;
+module.exports.safeAction=safeAction;

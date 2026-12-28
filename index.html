@@ -1685,7 +1685,7 @@ footer{border-top:1px solid var(--border); margin-top:40px; padding:24px 0; text
    to expose in browser code as long as Row Level Security (RLS)
    policies control what it can actually read/write.
    ============================================================ */
-const SUPABASE_URL = 'https://pvspphmdonxvsgicmylp.supabase.co';
+const SUPABASE_URL = 'https://preview-disabled.invalid';
 const SUPABASE_ANON_KEY = 'sb_publishable_IlLQB1I3LYfgtacPMrc9_w_7pC6m_ej';
 
 /* ============================================================
@@ -1708,7 +1708,8 @@ const SUPABASE_ANON_KEY = 'sb_publishable_IlLQB1I3LYfgtacPMrc9_w_7pC6m_ej';
 // آلية تحميل السكريبتات الطبيعية في المتصفح (بدون eval إطلاقًا)، ولا يوقف أي كود آخر بالصفحة أثناء الانتظار.
 let sb = null;
 let sbLoadFailed = false;
-function _sbInit(){
+function _sbInit(){ sbLoadFailed=true; return; // preview: disable production account connection
+
   if (window.supabase && typeof window.supabase.createClient === 'function') {
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -6331,5 +6332,7 @@ if (new URLSearchParams(window.location.search).get('admin') === '1') {
   openAdminApp();
 }
 </script>
+<script src="/pending-referrals.js"></script>
+<script src="/live-search.js"></script>
 </body>
 </html>
