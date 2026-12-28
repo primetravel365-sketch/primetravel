@@ -21,10 +21,16 @@ await page.goto(base);await page.evaluate(()=>{
 });await page.locator('#searchBtn').click();await page.getByText('خدمة الأسعار التجريبية غير مفعّلة بعد.',{exact:true}).waitFor();await page.locator('#resultsPage .pt-more-partners summary').click();await page.getByRole('link',{name:'فتح نتائج الرحلة لدى EaseMyTrip'}).waitFor();
 assert.equal(await page.locator('#resultsPage .pt-live-root').getByText('MakeMyTrip',{exact:true}).count(),1);
 mode='live';await page.locator('#backHome').click();await page.locator('#searchBtn').click();await page.locator('.pt-leg-air').getByText('العربية للطيران · Air Arabia',{exact:true}).waitFor();assert.match(await page.locator('#resultsPage .pt-live-root').innerText(),/1,234|١٬٢٣٤/);assert.equal(await page.locator('#resultsPage .filters').isVisible(),true);assert.equal(await page.locator('#airlineFilters input').count(),1);await page.locator('.fStops[value="0"]').uncheck();assert.equal(await page.locator('#pairedFlights .pt-pair').count(),0);await page.locator('.fStops[value="0"]').check();assert.equal(await page.locator('#pairedFlights .pt-pair').count(),1);
-await page.locator('.pt-search-bar select').first().waitFor();await page.locator('#pairedFlights .pt-pair button').click();
+await page.locator('.pt-search-bar select').first().waitFor();assert.equal(await page.locator('#pairedFlights .pt-pair .pt-pair-leg').count(),1);
+await page.getByRole('button',{name:'اختر رحلة الذهاب',exact:true}).click();
+assert.equal(await page.getByText('اختر رحلة العودة لمعرفة إجمالي الرحلتين',{exact:true}).count(),1);
+assert.equal(await page.locator('#pairedFlights .pt-pair-price strong').count(),0);
 await page.locator('.pt-return-option input').check();await page.getByRole('button',{name:'مقارنة جهات الحجز'}).click();
 await page.locator('.pt-airline-offer').getByText('العربية للطيران · Air Arabia',{exact:true}).waitFor();assert.equal(await page.locator('.pt-booking-offers').getByText('Mytrip',{exact:true}).count(),1);
 assert.equal(await page.locator('#customComboSlot .pt-pair .pt-pair-leg').count(),2);
+assert.equal(await page.locator('#customComboSlot .pt-pair-price strong').count(),0);
+assert.match(await page.locator('.pt-airline-offer').innerText(),/1400|1,400|١٬٤٠٠/);
+assert.match(await page.locator('.pt-airline-offer').innerText(),/2 مسافر/);
 await page.locator('#backHome').click();await page.locator('.hs-tab[data-hs="hotels"]').click();
 await page.evaluate(()=>{const sel=document.getElementById('hotelDest');sel.value=String(HOTEL_CITIES.findIndex(c=>c.cityEn==='Cairo'));document.getElementById('hotelCheckin').value='2027-07-04';document.getElementById('hotelCheckout').value='2027-07-08';document.getElementById('hotelGuests').value='1-2';});
 await page.locator('#hotelSearchBtn').click();await page.getByText('Fixture Hotel',{exact:true}).waitFor();assert.equal(await page.locator('#hotelResultsList').getByText('EaseMyTrip',{exact:true}).count(),1);

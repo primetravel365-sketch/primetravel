@@ -20,3 +20,7 @@ test('unlinked airline quote cannot be upgraded into an exact booking offer',()=
  const r=carrierOffers([{segments:[{airline:'Air Arabia'}]}],[a]);
  assert.equal(r.carriers[0].offers.length,0); assert.deepEqual(r.other,[a]);
 });
+test('EgyptAir and Air Arabia are retained as pending additional partners',()=>{
+ const {getPartners}=require('../pending-referrals.js');const p=getPartners('flight');
+ for(const name of ['EgyptAir','Air Arabia'])assert.equal(p.find(x=>x.name===name).status,'pending');
+});

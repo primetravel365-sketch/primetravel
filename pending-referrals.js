@@ -11,7 +11,7 @@
     ['Gotogate','https://www.gotogate.ae/','awin'],
     ['Booking.com','https://www.booking.com/flights/','verify'],['Trip.com','https://ae.trip.com/flights/','verify'],
     ['Aviasales','https://www.aviasales.com/','verify'],['Kiwi.com','https://www.kiwi.com/','verify'],
-    ['Air India','https://www.airindia.com/','verify'],['Wingie','https://www.wingie.com/','pending'],
+    ['Air India','https://www.airindia.com/','verify'],['EgyptAir','https://www.egyptair.com/','pending'],['Air Arabia','https://www.airarabia.com/en/plan/reservation/book-flight','pending'],['Wingie','https://www.wingie.com/','pending'],
     ['Turna.com','https://www.turna.com/','pending'],['Skyscanner','https://www.skyscanner.net/','pending'],
     ['Wego','https://www.wego.com/','paused'],['Almosafer','https://ae.almosafer.com/en/flights','paused'],
     ['MakeMyTrip','https://www.makemytrip.com/flights/','paused'],

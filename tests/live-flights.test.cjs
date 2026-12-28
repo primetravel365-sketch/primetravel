@@ -42,3 +42,27 @@ test('only provider airline logo URLs from approved host and path are returned',
  assert.equal(f.segments[0].logo,good);
  for(const bad of ['https://www.gstatic.com.evil.com/flights/airline_logos/70px/G9.png','https://www.gstatic.com/other.png','https://user@www.gstatic.com/flights/airline_logos/70px/G9.png','javascript:alert(1)'])assert.equal(handler.safeLogo(bad),'');
 });
+
+test('preview rejects mismatched supplier pricing and distinguishes timeouts',async()=>{
+ const env={VERCEL_ENV:process.env.VERCEL_ENV,LIVE_FLIGHTS_ENABLED:process.env.LIVE_FLIGHTS_ENABLED,SERPAPI_KEY:process.env.SERPAPI_KEY};
+ const before=global.fetch;
+ process.env.VERCEL_ENV='preview';process.env.LIVE_FLIGHTS_ENABLED='true';process.env.SERPAPI_KEY='test-only-not-real';
+ const d=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
+ const query={...q,departure_date:d(30),return_date:d(40)};
+ async function attempt(reply){
+  let n=0,status,body;
+  global.fetch=async()=>++n===1?{ok:true,json:async()=>({plan_searches_left:99})}:reply();
+  await handler({method:'GET',query}, {setHeader(){},status(v){status=v;return this},json(v){body=v;return this}});
+  return [status,body.error];
+ }
+ try{
+  for(const [params,expected] of [[{currency:'USD'},'provider_currency_mismatch'],[{adults:1},'provider_passengers_mismatch']]){
+   assert.deepEqual(await attempt(async()=>({ok:true,json:async()=>({search_parameters:params})})),[502,expected]);
+  }
+  assert.deepEqual(await attempt(async()=>{const e=new Error();e.name='TimeoutError';throw e}),[504,'provider_timeout']);
+  assert.deepEqual(await attempt(async()=>({ok:false,status:429})),[429,'provider_rate_limited']);
+ }finally{
+  global.fetch=before;
+  for(const [k,v] of Object.entries(env))if(v===undefined)delete process.env[k];else process.env[k]=v;
+ }
+});

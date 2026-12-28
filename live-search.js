@@ -41,8 +41,8 @@
       if(p.name==='EaseMyTrip')c.append(node('small',label('برنامج Admitad الحالي للهند فقط ولا يقبل مواقع المحتوى؛ بانتظار شراكة مباشرة للإمارات.','Admitad program is India-only and excludes content sites; UAE direct partnership pending.'),'pt-live-note'));
       const a=node('a',pw('manual'),'btn btn-ghost');let href=p.url||p.registry?.site;
       try{
-        if(kind==='flight'&&query&&p.registry?.urlFn)href=p.registry.urlFn(query.origin,query.destination,query.departure_date,query.return_date,{adults:+query.adults,children:+query.children,infants:+query.infants});
-        if(kind==='hotel'&&hotelQuery&&p.registry?.urlFn)href=p.registry.urlFn(hotelQuery.cityName,hotelQuery.checkin,hotelQuery.checkout,null,{adults:+hotelQuery.adults,rooms:+hotelQuery.rooms});
+        if(kind==='flight'&&query&&p.registry?.urlFn&&p.name!=='Booking.com')href=p.registry.urlFn(query.origin,query.destination,query.departure_date,query.return_date,{adults:+query.adults,children:+query.children,infants:+query.infants});
+        if(kind==='hotel'&&hotelQuery&&p.registry?.urlFn&&p.name!=='Booking.com')href=p.registry.urlFn(hotelQuery.cityName,hotelQuery.checkin,hotelQuery.checkout,null,{adults:+hotelQuery.adults,rooms:+hotelQuery.rooms});
         const parsed=new URL(href); if(parsed.protocol!=='https:'||parsed.username||parsed.password)throw Error();
         a.href=parsed.href;
       }catch{partnerList.append(c);continue;}
@@ -113,6 +113,12 @@
   .pt-filter-toggle{display:none;margin-bottom:8px}
   @media(max-width:1250px){#resultsPage .pt-search-bar{grid-template-columns:repeat(4,minmax(0,1fr))}#resultsPage .pt-pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#resultsPage .pt-pair-price{grid-column:1/-1;border-inline-start:0;border-top:1px solid var(--border);padding:10px 0 0;grid-template-columns:1fr 1fr;align-items:center}.pt-pair-price .pt-live-note{grid-column:1/-1}}
   @media(max-width:760px){#resultsPage .pt-search-bar{grid-template-columns:repeat(2,minmax(0,1fr))}#resultsPage .pt-pair,#resultsPage .pt-pair.pt-one-way{grid-template-columns:minmax(0,1fr)}#resultsPage .pt-pair-price{grid-template-columns:1fr;grid-column:1}.pt-filter-toggle{display:block}.pt-pax-panel{inset-inline-end:auto;inset-inline-start:0}.pt-leg-city b{font-size:19px}#resultsPage .pt-return-placeholder{min-height:70px}#resultsPage .results-layout .filters.pt-mobile-collapsed{display:none!important}}
+  #resultsPage .pt-pair.pt-outbound-only{grid-template-columns:minmax(0,1fr) minmax(165px,.42fr)}
+  #resultsPage .pt-pair.pt-return-stage{grid-template-columns:minmax(0,1fr)}
+  #resultsPage .pt-pair.pt-return-stage>.pt-pair-leg:first-child{background:var(--card2);padding:10px;border-radius:12px}
+  #resultsPage .pt-pair.pt-return-stage>.pt-pair-price{border-inline-start:0;border-top:1px solid var(--border);padding:12px 0 0;grid-template-columns:1fr}
+  #resultsPage .pt-return-option{padding:12px}
+  @media(max-width:760px){#resultsPage .pt-pair.pt-outbound-only{grid-template-columns:minmax(0,1fr)}}
   `;
   document.head.append(css);
   const searchBar=node('form',null,'pt-search-bar');searchBar.setAttribute('aria-label','Flight search');
@@ -124,7 +130,7 @@
   const reset=btn(label('إعادة ضبط','Reset'),()=>{if(data?.flights){setupFlightFilters(data.flights);paint();}});reset.className='btn btn-ghost';flightAside.querySelector('h4').after(reset);
 
   const banner=node('div',null,'pt-stage');$('flightGroupLabel').closest('.flight-group-title').before(banner);
-  let query=null, data=null, outbound=null, first=null, stage='idle', generation=0, abort=null, sort='recommended', filterData=null, outboundData=null, returnData=null, chosenReturn=null;
+  let query=null, data=null, outbound=null, first=null, sourceError='', stage='idle', generation=0, abort=null, sort='recommended', filterData=null, outboundData=null, returnData=null, chosenReturn=null;
   const money=v=>new Intl.NumberFormat(currentLang==='ur'?'ur-PK':currentLang,{style:'currency',currency:query.currency,maximumFractionDigits:2}).format(v);
   function cancel(){generation++;abort?.abort();abort=null;}
   function paint(){
@@ -144,12 +150,12 @@
     $('flightGroupLabel').removeAttribute('data-i18n');
     $('flightGroupLabel').textContent=stage==='return'?w(5):stage==='outbound'?w(4):stage==='booking'?w(7):query.return_date?w(4):label('رحلات الذهاب','Outbound flights');
     $('pairCount').textContent='';
-    if(stage==='booking'&&first){
+    if((stage==='booking'||(stage==='loading'&&first))&&first){
       combo.append(pairCard(outbound||first,outbound?first:null,{complete:true}));
-    }else if(outbound&&(stage==='loading'||stage==='error'||stage==='quota'||stage==='disabled')){
+    }else if(outbound&&!first&&(stage==='loading'||stage==='error'||stage==='quota'||stage==='disabled')){
       combo.append(pairCard(outbound,null,{waiting:stage==='loading',back:true}));
     }
-    const stateText=stage==='loading'?w(1):stage==='disabled'?w(3):stage==='error'?w(2):stage==='quota'?label('توقف البحث مؤقتًا لحماية رصيد المصدر','Search paused to protect provider quota'):null;
+    const stateText=stage==='loading'?w(1):stage==='disabled'?w(3):stage==='error'?(sourceError==='provider_timeout'?label('انتهت مهلة مصدر الأسعار. حاول مرة أخرى.','The fare provider timed out. Try again.'):sourceError==='provider_currency_mismatch'||sourceError==='provider_passengers_mismatch'?label('تعذر تأكيد تطابق السعر مع العملة أو عدد المسافرين.','Could not confirm the requested currency or passenger count.'):label('مصدر الأسعار غير متاح حاليًا. يمكنك البحث لدى شركات الطيران أدناه.','The fare provider is unavailable. Search the airline sites below.')):stage==='quota'?label('توقف البحث مؤقتًا لحماية رصيد المصدر','Search paused to protect provider quota'):null;
     if(stateText){root.append(node('p',stateText,'pt-live-status'));if(stage!=='loading')appendPending(root,'flight');return;}
     if(!data)return;
     root.append(node('p',label('أسعار من مصدر البحث • ','Search provider prices • ')+new Date(data.retrievedAt).toLocaleString(),'pt-origin-note'));
@@ -157,13 +163,13 @@
       const {carriers,other}=pending.carrierOffers([outbound,first],data.options||[]);
       const {direct,unlinked}=pending.partition(other);
       const panel=node('section',null,'pt-booking-offers');
-      panel.append(node('h3',label('اختر جهة الحجز','Choose where to book')));
+      panel.append(node('h3',label('اختر جهة الحجز','Choose where to book')),node('p',label('الأسعار التالية من جهات الحجز للرحلة المختارة؛ قد تختلف عند الانتقال بسبب التوافر أو الأمتعة أو الرسوم.','Quotes below are for the selected itinerary; availability, baggage and fees can change the price at checkout.'),'pt-live-note'));
       root.append(panel);
       const renderOption=(o,isDirect,carrier=false)=>{
         const c=node('article',null,'pt-offer-row'+(carrier?' pt-airline-offer':''));
         const info=node('div',null,'pt-offer-info');
         info.append(node('b',carrier?displayCarrier(o.agent):o.agent),node('small',carrier?label('شركة الطيران • العرض المختار','Airline • selected offer'):label('موقع حجز','Booking website'),'pt-live-note'));
-        const action=node('div',null,'pt-offer-action');action.append(node('strong',money(o.price),'pt-live-price'));
+        const action=node('div',null,'pt-offer-action');action.append(node('strong',money(o.price),'pt-live-price'),node('small',label('سعر المصدر لـ '+(+query.adults + +query.children + +query.infants)+' مسافر • '+query.currency,'Provider quote for '+(+query.adults + +query.children + +query.infants)+' traveler(s) • '+query.currency),'pt-live-note'));
         if(isDirect){action.append(btn(label('احجز الآن','Book now'),()=>openAction(o.action)));info.append(node('small',rw(1),'pt-live-note'));}
         else info.append(node('small',w(11),'pt-live-note'));
         c.append(info,action);panel.append(c);
@@ -174,7 +180,7 @@
         info.append(node('b',c.names.map(displayCarrier).join(' / ')),node('small',label('الموقع الرسمي لشركة الطيران','Official airline website'),'pt-live-note'));
         if(c.url){
           info.append(node('small',label('أعد اختيار الرحلة والتواريخ لدى الشركة؛ لا يوجد سعر أو تتبع مؤكد لهذا الرابط.','Re-enter your itinerary on the airline site; no verified fare or tracking for this link.'),'pt-live-note'));
-          const a=node('a',label('احجز من الشركة','Book with airline'),'btn btn-primary');a.href=c.url;a.target='_blank';a.rel='noopener noreferrer';action.append(a);
+          const a=node('a',label('زيارة موقع الشركة — بحث جديد','Airline website — new search'),'btn btn-primary');a.href=c.url;a.target='_blank';a.rel='noopener noreferrer';action.append(a);
         }else{
           info.append(node('small',label('لم يصلنا رابط رسمي مؤكد لهذه الشركة بعد.','No verified official link for this airline yet.'),'pt-live-note'));
         }
@@ -229,7 +235,7 @@
     for(const [id,max] of [['priceRange',Math.max(1,...flights.map(f=>Math.ceil(f.price)))],['durRange',Math.max(1,...flights.map(f=>Math.ceil((f.duration||0)/60)))]]){const r=$(id);r.min=0;r.max=max;r.step=1;r.value=max;r.oninput=paint;}
   }
   flightTabs.querySelectorAll('.sort-tab').forEach(b=>b.onclick=()=>{sort=b.dataset.sort;flightTabs.querySelectorAll('.sort-tab').forEach(x=>x.classList.toggle('active',x===b));paint();});
-  const arabicAirlines={'Air Arabia':'العربية للطيران','Air Arabia Abu Dhabi':'العربية للطيران أبوظبي','EgyptAir':'مصر للطيران','Etihad Airways':'الاتحاد للطيران','Emirates':'طيران الإمارات','Qatar Airways':'الخطوط القطرية','flydubai':'فلاي دبي','Saudia':'الخطوط السعودية','Jazeera Airways':'طيران الجزيرة','Turkish Airlines':'الخطوط التركية','Royal Jordanian':'الملكية الأردنية','Air India':'طيران الهند'};
+  const arabicAirlines={'Air Arabia':'العربية للطيران','Air Arabia Abu Dhabi':'العربية للطيران أبوظبي','EgyptAir':'مصر للطيران','Egypt Air':'مصر للطيران','EGYPTAIR':'مصر للطيران','Etihad Airways':'الاتحاد للطيران','Emirates':'طيران الإمارات','Qatar Airways':'الخطوط القطرية','flydubai':'فلاي دبي','Saudia':'الخطوط السعودية','Jazeera Airways':'طيران الجزيرة','Turkish Airlines':'الخطوط التركية','Royal Jordanian':'الملكية الأردنية','Air India':'طيران الهند'};
   const displayCarrier=name=>currentLang==='ar'&&arabicAirlines[name]?arabicAirlines[name]+' · '+name:name;
   function durationText(m){return m==null?'':Math.floor(m/60)+label(' س ','h ')+(m%60)+label(' د','m');}
   function airportInfo(code){
@@ -262,11 +268,11 @@
     if(returnData){data=returnData;stage='return';paint();}else if(outbound)request({departure_token:outbound.departure_token});
   }
   function pairCard(out,ret,opts={}){
-    const round=!!query.return_date, card=node('article',null,'pt-pair'+(!round?' pt-one-way':''));
+    const round=!!query.return_date, card=node('article',null,'pt-pair'+(!round?' pt-one-way':opts.outbound?' pt-outbound-only':opts.returns?' pt-return-stage':''));
     const left=node('div',null,'pt-pair-leg'),lt=node('div',label('الذهاب','Outbound'),'pt-panel-title');
     left.append(lt,legSummary(out));card.append(left);
     if(opts.back||opts.complete)left.append(btn(label('تغيير الذهاب','Change outbound'),backOutbound));
-    if(round){
+    if(round&&!opts.outbound){
       const right=node('div',null,'pt-pair-leg');right.append(node('div',label('العودة','Return'),'pt-panel-title'));
       if(opts.returns){
         const choices=node('div',null,'pt-pair-leg');
@@ -285,12 +291,21 @@
       else right.append(node('div',opts.waiting?label('جارٍ تحميل رحلات العودة…','Loading matching returns…'):label('تظهر الرحلات المتوافقة بعد اختيار الذهاب','Select outbound to view matching returns'),'pt-return-placeholder'));
       card.append(right);
     }
-    const price=node('div',null,'pt-pair-price'),value=ret?ret.price:out.price;
-    price.append(node('strong',money(value)),node('small',round&&!ret?w(9):w(8),'pt-live-note'));
+    const price=node('div',null,'pt-pair-price');
+    const travelers=+query.adults + +query.children + +query.infants;
+    const scope=label('لـ '+travelers+' مسافر • '+query.currency,'For '+travelers+' traveler(s) • '+query.currency);
+    if(opts.complete){
+      price.append(node('small',label('السعر المحدّث ظاهر بجوار كل جهة حجز أدناه','Updated quotes are listed by booking provider below'),'pt-live-note'));
+    }else if((opts.returns&&!ret)||opts.waiting){
+      price.append(node('small',label('اختر رحلة العودة لمعرفة إجمالي الرحلتين','Choose a return to see the round-trip price'),'pt-live-note'));
+    }else{
+      const value=ret?ret.price:out.price;
+      price.append(node('strong',money(value)),node('small',round&&!ret?label('سعر مبدئي للذهاب والعودة','Indicative round-trip price'):label(round?'إجمالي الذهاب والعودة من المصدر':'سعر الذهاب من المصدر',round?'Provider round-trip quote':'Provider one-way quote'),'pt-live-note'),node('small',scope,'pt-live-note'));
+    }
     if(!opts.complete){
       let action;
       if(opts.returns){action=btn(label('مقارنة جهات الحجز','Compare booking providers'),()=>{if(chosenReturn){first=chosenReturn;request({booking_token:first.booking_token});}});action.disabled=!chosenReturn;}
-      else if(opts.outbound){action=btn(label('اختر الذهاب والعودة','Choose & view returns'),()=>{outbound=out;first=chosenReturn=null;returnData=null;request({departure_token:out.departure_token});});}
+      else if(opts.outbound){action=btn(label('اختر رحلة الذهاب','Select outbound flight'),()=>{outbound=out;first=chosenReturn=null;returnData=null;request({departure_token:out.departure_token});});}
       else if(!round){action=btn(label('مقارنة جهات الحجز','Compare booking providers'),()=>{first=out;request({booking_token:out.booking_token});});}
       if(action)price.append(action);
     }
@@ -307,12 +322,13 @@
     document.body.append(f);f.submit();f.remove();
   }
   async function request(extra){
-    cancel();const id=generation;abort=new AbortController();stage='loading';data=null;paint();
+    cancel();const id=generation;abort=new AbortController();sourceError='';stage='loading';data=null;paint();
     try{
       const response=await fetch('/api/live-flights?'+new URLSearchParams({...query,...extra}),{signal:abort.signal});
       const json=await response.json();
       if(id!==generation)return;
-      if(!response.ok){stage=json.error==='quota_paused'?'quota': ['preview_disabled','provider_not_configured'].includes(json.error)?'disabled':'error';paint();return;}
+      if(!response.ok){sourceError=json.error;stage=json.error==='quota_paused'?'quota': ['preview_disabled','provider_not_configured'].includes(json.error)?'disabled':'error';paint();return;}
+      if(json.currency!==query.currency){stage='error';paint();return;}
       data=json;stage=json.stage;if(stage==='outbound'||stage==='one-way')outboundData=json;if(stage==='return'){returnData=json;chosenReturn=null;}paint();
     }catch(e){if(id===generation){stage='error';paint();}}
   }

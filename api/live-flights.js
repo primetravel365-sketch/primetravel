@@ -65,9 +65,12 @@ const handler=async(req,res)=>{
   if(!q)return res.status(400).json({error:'invalid_search'});
   const key=process.env.SERPAPI_KEY;
   if(!key)return res.status(503).json({error:'provider_not_configured'});
+  // Report only coarse diagnostics: no token, request URL, itinerary or provider error text.
+  const failure=(status,error,stage,upstreamStatus)=>{console.warn('[live-flights]',JSON.stringify({stage,error,...(Number.isInteger(upstreamStatus)?{upstreamStatus}:{})}));return res.status(status).json({error});};
+  let phase='quota';
   try {
     const quota=await fetch('https://serpapi.com/account.json?'+new URLSearchParams({api_key:key}),{signal:AbortSignal.timeout(6000)});
-    if(!quota.ok)return res.status(503).json({error:'quota_unavailable'});
+    if(!quota.ok)return failure(503,'quota_unavailable',phase,quota.status);
     const a=await quota.json();
     // Fail closed rather than exhaust the shared hotel/search plan. Not an atomic concurrency limit.
     const remaining=Number.isFinite(a.plan_searches_left)?a.plan_searches_left:a.total_searches_left;
@@ -75,13 +78,17 @@ const handler=async(req,res)=>{
     const p=new URLSearchParams({engine:'google_flights',api_key:key,departure_id:q.origin,arrival_id:q.destination,outbound_date:q.departure_date,type:q.return_date?'1':'2',currency:q.currency,hl:q.lang,gl:'ae',travel_class:q.cabin,adults:q.adults,children:q.children,infants_on_lap:q.infants});
     if(q.return_date)p.set('return_date',q.return_date);
     if(q.departure_token)p.set('departure_token',q.departure_token);
-    if(q.booking_token)p.set('booking_token',q.booking_token);
+    if(q.booking_token){p.set('booking_token',q.booking_token);p.set('no_cache','true');}
+    phase='search';
     const response=await fetch('https://serpapi.com/search.json?'+p,{signal:AbortSignal.timeout(25000)});
-    if(!response.ok)return res.status(response.status===429?429:502).json({error:'provider_unavailable'});
+    if(!response.ok)return failure(response.status===429?429:502,response.status===429?'provider_rate_limited':'provider_unavailable',phase,response.status);
     const data=await response.json();
-    if(data.error)return res.status(502).json({error:'provider_unavailable'});
+    if(data.search_parameters?.currency && data.search_parameters.currency!==q.currency)return failure(502,'provider_currency_mismatch',phase);
+    const echo=data.search_parameters||{};
+    if([['adults','adults'],['children','children'],['infants_on_lap','infants']].some(([k,v])=>echo[k]!=null && Number(echo[k])!==Number(q[v])))return failure(502,'provider_passengers_mismatch',phase);
+    if(data.error)return failure(502,'provider_unavailable',phase);
     return res.status(200).json(normalize(data,q));
-  } catch {return res.status(502).json({error:'provider_unavailable'});}
+  } catch(e) {const timeout=e?.name==='TimeoutError'||e?.name==='AbortError';return failure(timeout?504:502,timeout?'provider_timeout':'provider_unavailable',phase);}
 };
 module.exports=handler;
 module.exports.validate=validate;
