@@ -40,5 +40,50 @@
     if(!q || q.origin!=='AUH'||q.destination!=='CAI'||q.departure_date!=='2027-07-04'||q.return_date!=='2027-09-01'||q.adults!=='2'||q.children!=='0'||q.infants!=='0'||q.cabin!=='1')return null;
     return 'https://www.easemytrip.ae/flight-search/listing?srch=AUH-Abu%20Dhabi-United%20Arab%20Emirates%7CCAI-Cairo-Egypt%7C04%2F07%2F2027-01%2F09%2F2027&px=2-0-0&cbn=0&ar=undefined&isow=false&lang=en-us&CouponCode=&isFml=false&IsDoubleSeat=false&CCODE=IN&curr=INR&apptype=B2C';
   }
-  return {partition,listPending,match,getPartners,easeTestLink};
+  // Curated official booking destinations, never inferred from a carrier name.
+  // These are public airline pages, not selected-offer links or affiliate links.
+  const carrierGroups=[
+    ['Air Arabia','https://www.airarabia.com/en/plan/reservation/book-flight',['Air Arabia','Air Arabia Abu Dhabi','Air Arabia Egypt','Air Arabia Maroc']],
+    ['Emirates','https://www.emirates.com/',['Emirates']],['Etihad Airways','https://www.etihad.com/',['Etihad','Etihad Airways']],
+    ['flydubai','https://www.flydubai.com/',['flydubai']],['EgyptAir','https://www.egyptair.com/',['EgyptAir','Egypt Air']],
+    ['Qatar Airways','https://www.qatarairways.com/',['Qatar Airways']],['Saudia','https://www.saudia.com/',['Saudia','Saudi Arabian Airlines']],
+    ['Turkish Airlines','https://www.turkishairlines.com/',['Turkish Airlines']],['Royal Jordanian','https://www.rj.com/',['Royal Jordanian']],
+    ['Air India','https://www.airindia.com/',['Air India']],['Jazeera Airways','https://www.jazeeraairways.com/',['Jazeera','Jazeera Airways']],
+    ['Kuwait Airways','https://www.kuwaitairways.com/',['Kuwait Airways']],['Gulf Air','https://www.gulfair.com/',['Gulf Air']],
+    ['Oman Air','https://www.omanair.com/',['Oman Air']],['SalamAir','https://www.salamair.com/',['SalamAir','Salam Air']],
+    ['flynas','https://www.flynas.com/',['flynas','Fly Nas']],['KLM','https://www.klm.com/',['KLM','KLM Royal Dutch Airlines']],
+    ['Air France','https://www.airfrance.com/',['Air France']],['Lufthansa','https://www.lufthansa.com/',['Lufthansa']],
+    ['British Airways','https://www.britishairways.com/',['British Airways']],['Swiss','https://www.swiss.com/',['Swiss','SWISS International Air Lines']],
+    ['Austrian Airlines','https://www.austrian.com/',['Austrian','Austrian Airlines']],['ITA Airways','https://www.ita-airways.com/',['ITA Airways']],
+    ['IndiGo','https://www.goindigo.in/',['IndiGo']],['Air India Express','https://www.airindiaexpress.com/',['Air India Express']],
+    ['Pakistan International Airlines','https://www.piac.com.pk/',['Pakistan International Airlines','PIA']],
+    ['Ethiopian Airlines','https://www.ethiopianairlines.com/',['Ethiopian Airlines']],['Kenya Airways','https://www.kenya-airways.com/',['Kenya Airways']],
+    ['Singapore Airlines','https://www.singaporeair.com/',['Singapore Airlines']],['Malaysia Airlines','https://www.malaysiaairlines.com/',['Malaysia Airlines']],
+    ['Thai Airways','https://www.thaiairways.com/',['Thai Airways']],['Cathay Pacific','https://www.cathaypacific.com/',['Cathay Pacific']],
+    ['Qantas','https://www.qantas.com/',['Qantas']],['American Airlines','https://www.aa.com/',['American Airlines']],
+    ['United Airlines','https://www.united.com/',['United','United Airlines']],['Delta Air Lines','https://www.delta.com/',['Delta','Delta Air Lines']],
+    ['Air Canada','https://www.aircanada.com/',['Air Canada']],['Pegasus Airlines','https://www.flypgs.com/',['Pegasus','Pegasus Airlines']],
+    ['Ryanair','https://www.ryanair.com/',['Ryanair']],['easyJet','https://www.easyjet.com/',['easyJet']],
+    ['Wizz Air','https://wizzair.com/',['Wizz Air','Wizz Air Abu Dhabi','Wizz Air UK','Wizz Air Malta']]
+  ];
+  function carrierInfo(name){
+    const key=canonical(name),g=carrierGroups.find(x=>x[2].some(n=>canonical(n)===key));
+    return g?{key:canonical(g[0]),name:String(name),url:g[1]}:{key,name:String(name),url:null};
+  }
+  function carrierOffers(flights,options=[]){
+    const map=new Map();
+    for(const f of flights||[])for(const s of f?.segments||[]){
+      if(!String(s.airline||'').trim())continue;
+      const item=carrierInfo(s.airline);
+      if(!map.has(item.key))map.set(item.key,{...item,names:[],offers:[]});
+      const c=map.get(item.key);if(!c.names.includes(item.name))c.names.push(item.name);
+    }
+    const used=new Set();
+    for(const o of options){
+      const c=map.get(carrierInfo(o.agent).key);
+      if(c && o.referralStatus==='selected_offer' && o.action?.kind==='selected_offer_redirect'){c.offers.push(o);used.add(o);}
+    }
+    return {carriers:[...map.values()],other:options.filter(o=>!used.has(o))};
+  }
+  return {partition,listPending,match,getPartners,easeTestLink,carrierInfo,carrierOffers};
 });

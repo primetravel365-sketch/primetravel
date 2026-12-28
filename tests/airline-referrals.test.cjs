@@ -1,0 +1,22 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {carrierOffers,carrierInfo}=require('../pending-referrals.js');
+const offer=agent=>({agent,price:1234,referralStatus:'selected_offer',action:{kind:'selected_offer_redirect'}});
+test('prioritizes actual airline booking action, retaining other travel sellers',()=>{
+ const f={segments:[{airline:'Air Arabia Abu Dhabi'},{airline:'Air Arabia'}]};
+ const a=offer('Air Arabia'),b=offer('Mytrip');
+ const r=carrierOffers([f,f],[a,b]); assert.equal(r.carriers.length,1);assert.deepEqual(r.carriers[0].offers,[a]);assert.deepEqual(r.other,[b]);
+});
+test('fallback official page does not manufacture price, affiliate status, or exact booking',()=>{
+ const r=carrierOffers([{segments:[{airline:'Air Arabia'}]}],[]);
+ assert.equal(r.carriers[0].url,'https://www.airarabia.com/en/plan/reservation/book-flight');
+ assert.equal(r.carriers[0].price,undefined);assert.equal(r.carriers[0].affiliateStatus,undefined);assert.equal(r.carriers[0].offers.length,0);
+});
+test('mixed carriers listed independently and unknown carrier never gets guessed URL',()=>{
+ const r=carrierOffers([{segments:[{airline:'EgyptAir'},{airline:'Unknown Airlines'}]},{segments:[{airline:'KLM'}]}],[offer('KLM')]);
+ assert.equal(r.carriers.length,3);assert.equal(r.carriers[1].url,null);assert.equal(r.carriers[2].offers.length,1);assert.equal(carrierInfo('Air India Express').key,'airindiaexpress');
+});
+test('unlinked airline quote cannot be upgraded into an exact booking offer',()=>{
+ const a={agent:'Air Arabia',price:444,referralStatus:'unavailable',action:null};
+ const r=carrierOffers([{segments:[{airline:'Air Arabia'}]}],[a]);
+ assert.equal(r.carriers[0].offers.length,0); assert.deepEqual(r.other,[a]);
+});
