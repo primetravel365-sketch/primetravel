@@ -2975,7 +2975,7 @@ const HOTEL_PROVIDERS = [
     },
     commission:{real:true, model:'percent', min:0.04, max:0.04, label:'4% من قيمة الإقامة المكتملة (CJ Affiliate)'}},
   {name:'Agoda', color:'#5392f9', urlFn:(city,ci,co)=>`https://www.agoda.com/search?city=${encodeURIComponent(city)}&checkIn=${ci}&los=1&checkOut=${co}`, commission:{real:false}, followUp:'28 ديسمبر 2026 — Cuelinks رفض طلب Agoda حسب البريد؛ متابعة برنامج Agoda Affiliate الرسمي لتأكيد قبول Metasearch في الخليج.'},
-  {name:'Expedia', color:'#fdc434', urlFn:(city,ci,co)=>`https://www.expedia.com/Hotel-Search?destination=${encodeURIComponent(city)}&startDate=${ci}&endDate=${co}`, commission:{real:false}, followUp:'27 ديسمبر 2026 — Admitad: برنامج الإمارات والسعودية يدعم Deep Link؛ طلب دعم مفتوح لتأكيد أهلية Metasearch. 28 ديسمبر: لم تظهر موافقة في البريد؛ المسار البديل Expedia Group بعد تأكيد الأهلية.'},
+  {name:'Expedia', color:'#fdc434', urlFn:(city,ci,co)=>`https://www.expedia.com/Hotel-Search?destination=${encodeURIComponent(city)}&startDate=${ci}&endDate=${co}`, commission:{real:false}, followUp:'27 ديسمبر 2026 — Admitad: برنامج الإمارات والسعودية يدعم Deep Link؛ طلب دعم مفتوح لتأكيد أهلية Metasearch. 28 ديسمبر 2026 — Mitgo #25749: الأهلية حسب شروط كل برنامج وقرار المعلن؛ لم يمنح موافقة لبرنامج Expedia AE SA (111492). متابعة الشروط والموافقة المكتوبة؛ مسار Expedia Group بديل.'},
   {name:'Hotels.com', color:'#d0021b', urlFn:(city,ci,co)=>`https://www.hotels.com/search.do?destination=${encodeURIComponent(city)}&q-check-in=${ci}&q-check-out=${co}`, commission:{real:false}, followUp:'28 ديسمبر 2026 — لم تظهر موافقة في البريد؛ برنامج CJ Hotels.com Rest of EMEA متاح للتقديم؛ يلزم تأكيد أهلية Metasearch وDeep Link.'},
   {name:'MakeMyTrip', color:'#eb2026',
     // UAE hotel city/date search for 4 documented cities; attribution awaiting Cuelinks confirmation.
@@ -2988,12 +2988,12 @@ const HOTEL_PROVIDERS = [
       // Generated 2026-12-27, India campaign only (not deployed as booking URL): https://linksredirect.com/?cid=312013&source=linkkit&url=https%3A%2F%2Fwww.makemytrip.com%2Fhotels
       return dest;
     },
-    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: الهند فقط، دون Deep Link؛ الحملة الدولية متوقفة. Admitad: حملة APAC لا تشمل الإمارات؛ طلب دعم مفتوح لتأكيد أهلية الإحالات. 28 ديسمبر 2026 — دعم واتساب أكد تصعيد طلب الشراكة لفريق myPartner؛ البوابة المرسلة للهند فقط وتطلب +91 وPAN. بانتظار تواصل فريق الشراكات للإمارات. الرابط الهندي غير مستخدم.'},
+    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: الهند فقط، دون Deep Link؛ الحملة الدولية متوقفة. Admitad: حملة APAC لا تشمل الإمارات؛ طلب دعم مفتوح لتأكيد أهلية الإحالات. 28 ديسمبر 2026 — دعم واتساب أكد تصعيد طلب الشراكة لفريق myPartner؛ البوابة المرسلة للهند فقط وتطلب +91 وPAN. بانتظار تواصل فريق الشراكات للإمارات. الرابط الهندي غير مستخدم. Mitgo #25749 (28 ديسمبر): لا تأكيد لحملة إماراتية جديدة.'},
   {name:'Trip.com', color:'#2a67f4',
     // رابط بحث فندق معبّى بالمدينة والتاريخ: دبي، أبوظبي، الشارقة، الرياض، إسطنبول، القاهرة.
     // Cairo city ID and affiliate URL verified 2026-12-27; preserve the configured Allianceid/SID.
     urlFn:_tripHotelUrl,
-    commission:{real:true, model:'percent', min:0.044, max:0.07, label:'4.4%–7% (Trip.com Affiliate)'}},
+    commission:{real:true, model:'percent', min:0.044, max:0.07, label:'4.4%–7% (Trip.com Affiliate)'}, followUp:'28 ديسمبر 2026 — Mitgo #25749: شروط المعلن تحدد أهلية Metasearch؛ لا موافقة جديدة لبرنامج Trip.com WW (23733) عبر Admitad. الإحالة الحالية عبر Trip.com Affiliate تبقى كما هي.'},
 ];
 /* 12 سبتمبر 2026 (بطلب أحمد): الشركات اللي عندها فعلًا Deep Link حقيقي (رابط بحث معبّى بمسار/تاريخ/
    مدينة الزائر الفعلي، مش مجرد رابط تتبع ثابت) بتظهر أولًا فى قائمة "احجز الآن" — مرتبة بينها من
@@ -3774,7 +3774,7 @@ const PARTNERS = [
       const itinerary=from+'-'+to+'-'+d+(r?'_'+to+'-'+from+'-'+r:'');
       return 'https://ae.makemytrip.global/flight/search?tripType='+(r?'R':'O')+'&itinerary='+itinerary+'&paxType=A-'+pax.adults+'_C-'+pax.children+'_I-'+pax.infants+'&cabinClass=E'+(r?'&forwardFlowRequired=true&mpo=&semType=':'')+'&intl=true&lang=eng';
     },
-    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: حملة الطيران 93 متوقفة؛ بديل CPC لبلجيكا فقط. لا توجد حملة طيران مناسبة في Admitad؛ 28 ديسمبر 2026 — دعم واتساب أكد تصعيد الطلب لفريق myPartner؛ البوابة المرسلة للهند فقط وتطلب +91 وPAN. بانتظار تواصل الفريق المختص بالإمارات. رابط البحث المباشر متاح دون عمولة حالياً.'},
+    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: حملة الطيران 93 متوقفة؛ بديل CPC لبلجيكا فقط. لا توجد حملة طيران مناسبة في Admitad؛ 28 ديسمبر 2026 — دعم واتساب أكد تصعيد الطلب لفريق myPartner؛ البوابة المرسلة للهند فقط وتطلب +91 وPAN. بانتظار تواصل الفريق المختص بالإمارات. رابط البحث المباشر متاح دون عمولة حالياً. Mitgo #25749 (28 ديسمبر): لا تأكيد لحملة طيران إماراتية.'},
   {name:'Trip.com', logo:'https://logo.clearbit.com/trip.com', site:'https://www.trip.com/?Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942', type:'ota', trust:95, color:'#2a67f4',
     // 12 سبتمبر 2026: رابط بحث طيران حقيقي (اتأكد من بحث وهمي فعلي بعته أحمد) — بيستخدم أكواد IATA
     // عادية زي ما هي عندنا بالفعل، بدون أي خريطة مدن مطلوبة. نفس معرّفات تتبع العمولة الأصلية
@@ -3784,9 +3784,9 @@ const PARTNERS = [
       const retParam = ret ? `&rdate=${ret}` : '';
       return `https://ae.trip.com/flights/showfarefirst?dcity=${fromIata.toLowerCase()}&acity=${toIata.toLowerCase()}&ddate=${dep}${retParam}&triptype=${triptype}&class=y&lowpricesource=searchform&quantity=${pax.adults}&searchboxarg=t&nonstoponly=off&locale=en-AE&curr=AED&Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942`;
     },
-    commission:{real:true, model:'percent', min:0.005, max:0.03, label:'0.5%–3% طيران (Trip.com Affiliate)'}},
+    commission:{real:true, model:'percent', min:0.005, max:0.03, label:'0.5%–3% طيران (Trip.com Affiliate)'}, followUp:'28 ديسمبر 2026 — Mitgo #25749: لا موافقة جديدة لبرنامج Trip.com WW (23733) عبر Admitad. الإحالة الحالية عبر Trip.com Affiliate تبقى كما هي.'},
   {name:'Turna.com', logo:'https://logo.clearbit.com/turna.com', site:'https://www.turna.com', type:'ota', trust:85, color:'#f2994a', commission:{real:false}},
-  {name:'Flight Network', logo:'https://logo.clearbit.com/flightnetwork.com', site:'https://www.flightnetwork.com', type:'ota', trust:87, color:'#0aa1a3', commission:{real:false}, followUp:'ETG: طلب قيد المتابعة؛ المسؤول متاح مجدداً في 4 يناير 2027. Admitad: بانتظار تأكيد أهلية Metasearch.'},
+  {name:'Flight Network', logo:'https://logo.clearbit.com/flightnetwork.com', site:'https://www.flightnetwork.com', type:'ota', trust:87, color:'#0aa1a3', commission:{real:false}, followUp:'ETG: طلب قيد المتابعة؛ المسؤول متاح مجدداً في 4 يناير 2027. Admitad: رد Mitgo #25749 بتاريخ 28 ديسمبر 2026 عام؛ الأهلية وفق شروط المعلن، دون موافقة Flight Network.'},
   {name:'MyTrip', logo:'https://logo.clearbit.com/mytrip.com', site:'https://www.mytrip.com', type:'ota', trust:86, color:'#2ecc71', commission:{real:false}, followUp:'ETG: طلب قيد المتابعة؛ المسؤول متاح مجدداً في 4 يناير 2027. بانتظار الموافقة والرابط الرسمي.'},
   {name:'Booking.com', logo:'https://logo.clearbit.com/booking.com', site:'https://www.kqzyfj.com/click-101862803-17289007', type:'ota', trust:98, color:'#003580',
     // 31 أغسطس 2026: نفس فكرة الفنادق فوق — رابط CJ ده Deep Linking:Yes، فبنلف رابط بحث طيران حقيقي
@@ -3805,7 +3805,7 @@ const PARTNERS = [
       const dest = `https://www.kiwi.com/deep?from=${from}&to=${to}&departure=${dep}${ret ? '&return='+ret : ''}`;
       return 'https://c111.travelpayouts.com/click?shmarker=759759.primetravel365&promo_id=3791&source_type=customlink&type=click&custom_url='+encodeURIComponent(dest);
     },
-    commission:{real:true, model:'percent', min:0.03, max:0.03, label:'3% من قيمة التذكرة (Travelpayouts)'}},
+    commission:{real:true, model:'percent', min:0.03, max:0.03, label:'3% من قيمة التذكرة (Travelpayouts)'}, followUp:'28 ديسمبر 2026 — رد Mitgo #25749 لم يؤكد أهلية Kiwi.com عبر Admitad؛ لا تغيير في إحالة Travelpayouts الحالية.'},
   // Keep paused partners as non-affiliate booking options, per owner instruction.
   {name:'Almosafer', logo:'https://logo.clearbit.com/almosafer.com', site:'https://ae.almosafer.com/en/flights', type:'ota', trust:88, color:'#00a19a',
     // 12 سبتمبر 2026: رابط بحث حقيقي (اتأكد الشكل من رابط بحث وهمي بعته أحمد فعليًا) — بمسار وتاريخ
