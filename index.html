@@ -2975,7 +2975,7 @@ const HOTEL_PROVIDERS = [
     },
     commission:{real:true, model:'percent', min:0.04, max:0.04, label:'4% من قيمة الإقامة المكتملة (CJ Affiliate)'}},
   {name:'Agoda', color:'#5392f9', urlFn:(city,ci,co)=>`https://www.agoda.com/search?city=${encodeURIComponent(city)}&checkIn=${ci}&los=1&checkOut=${co}`, commission:{real:false}, followUp:'28 ديسمبر 2026 — Cuelinks رفض طلب Agoda حسب البريد؛ متابعة برنامج Agoda Affiliate الرسمي لتأكيد قبول Metasearch في الخليج.'},
-  {name:'Expedia', color:'#fdc434', urlFn:(city,ci,co)=>`https://www.expedia.com/Hotel-Search?destination=${encodeURIComponent(city)}&startDate=${ci}&endDate=${co}`, commission:{real:false}, followUp:'27 ديسمبر 2026 — Admitad: برنامج الإمارات والسعودية يدعم Deep Link؛ طلب دعم مفتوح لتأكيد أهلية Metasearch. 28 ديسمبر 2026 — Mitgo #25749: الأهلية حسب شروط كل برنامج وقرار المعلن؛ لم يمنح موافقة لبرنامج Expedia AE SA (111492). متابعة الشروط والموافقة المكتوبة؛ مسار Expedia Group بديل.'},
+  {name:'Expedia', color:'#fdc434', urlFn:(city,ci,co)=>`https://www.expedia.com/Hotel-Search?destination=${encodeURIComponent(city)}&startDate=${ci}&endDate=${co}`, commission:{real:false}, followUp:'27 ديسمبر 2026 — Admitad: برنامج الإمارات والسعودية يدعم Deep Link؛ طلب دعم مفتوح لتأكيد أهلية Metasearch. 28 ديسمبر 2026 — Mitgo #25749: الأهلية حسب شروط كل برنامج وقرار المعلن؛ لم يمنح موافقة لبرنامج Expedia AE SA (111492). فحص الحساب: الإمارات والسعودية، Deep Link، فنادق 4.20% وطيران 0.70% من الطلب المؤهل؛ Content site مسموح لكن Comparison Shopping System غير مدرج. طلب موافقة مكتوبة قبل التفعيل؛ مسار Expedia Group بديل.'},
   {name:'Hotels.com', color:'#d0021b', urlFn:(city,ci,co)=>`https://www.hotels.com/search.do?destination=${encodeURIComponent(city)}&q-check-in=${ci}&q-check-out=${co}`, commission:{real:false}, followUp:'28 ديسمبر 2026 — لم تظهر موافقة في البريد؛ برنامج CJ Hotels.com Rest of EMEA متاح للتقديم؛ يلزم تأكيد أهلية Metasearch وDeep Link.'},
   {name:'MakeMyTrip', color:'#eb2026',
     // UAE hotel city/date search for 4 documented cities; attribution awaiting Cuelinks confirmation.
@@ -2993,7 +2993,7 @@ const HOTEL_PROVIDERS = [
     // رابط بحث فندق معبّى بالمدينة والتاريخ: دبي، أبوظبي، الشارقة، الرياض، إسطنبول، القاهرة.
     // Cairo city ID and affiliate URL verified 2026-12-27; preserve the configured Allianceid/SID.
     urlFn:_tripHotelUrl,
-    commission:{real:true, model:'percent', min:0.044, max:0.07, label:'4.4%–7% (Trip.com Affiliate)'}, followUp:'28 ديسمبر 2026 — Mitgo #25749: شروط المعلن تحدد أهلية Metasearch؛ لا موافقة جديدة لبرنامج Trip.com WW (23733) عبر Admitad. الإحالة الحالية عبر Trip.com Affiliate تبقى كما هي.'},
+    commission:{real:true, model:'percent', min:0.044, max:0.07, label:'4.4%–7% (Trip.com Affiliate)'}, followUp:'28 ديسمبر 2026 — Mitgo #25749: شروط المعلن تحدد أهلية Metasearch؛ لا موافقة جديدة لبرنامج Trip.com WW (23733) عبر Admitad؛ فحص الحساب: الإمارات مدعومة، Deep Link، فنادق 5.50% وطيران دولي 1%؛ Content site مسموح لكن Comparison Shopping System غير مدرج. الإحالة الحالية عبر Trip.com Affiliate تبقى كما هي.'},
 ];
 /* 12 سبتمبر 2026 (بطلب أحمد): الشركات اللي عندها فعلًا Deep Link حقيقي (رابط بحث معبّى بمسار/تاريخ/
    مدينة الزائر الفعلي، مش مجرد رابط تتبع ثابت) بتظهر أولًا فى قائمة "احجز الآن" — مرتبة بينها من
@@ -3784,7 +3784,7 @@ const PARTNERS = [
       const retParam = ret ? `&rdate=${ret}` : '';
       return `https://ae.trip.com/flights/showfarefirst?dcity=${fromIata.toLowerCase()}&acity=${toIata.toLowerCase()}&ddate=${dep}${retParam}&triptype=${triptype}&class=y&lowpricesource=searchform&quantity=${pax.adults}&searchboxarg=t&nonstoponly=off&locale=en-AE&curr=AED&Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942`;
     },
-    commission:{real:true, model:'percent', min:0.005, max:0.03, label:'0.5%–3% طيران (Trip.com Affiliate)'}, followUp:'28 ديسمبر 2026 — Mitgo #25749: لا موافقة جديدة لبرنامج Trip.com WW (23733) عبر Admitad. الإحالة الحالية عبر Trip.com Affiliate تبقى كما هي.'},
+    commission:{real:true, model:'percent', min:0.005, max:0.03, label:'0.5%–3% طيران (Trip.com Affiliate)'}, followUp:'28 ديسمبر 2026 — Mitgo #25749: لا موافقة جديدة لبرنامج Trip.com WW (23733) عبر Admitad؛ فحص الحساب: الإمارات مدعومة، Deep Link، فنادق 5.50% وطيران دولي 1%؛ Content site مسموح لكن Comparison Shopping System غير مدرج. الإحالة الحالية عبر Trip.com Affiliate تبقى كما هي.'},
   {name:'Turna.com', logo:'https://logo.clearbit.com/turna.com', site:'https://www.turna.com', type:'ota', trust:85, color:'#f2994a', commission:{real:false}},
   {name:'Flight Network', logo:'https://logo.clearbit.com/flightnetwork.com', site:'https://www.flightnetwork.com', type:'ota', trust:87, color:'#0aa1a3', commission:{real:false}, followUp:'ETG: طلب قيد المتابعة؛ المسؤول متاح مجدداً في 4 يناير 2027. Admitad: رد Mitgo #25749 بتاريخ 28 ديسمبر 2026 عام؛ الأهلية وفق شروط المعلن، دون موافقة Flight Network.'},
   {name:'MyTrip', logo:'https://logo.clearbit.com/mytrip.com', site:'https://www.mytrip.com', type:'ota', trust:86, color:'#2ecc71', commission:{real:false}, followUp:'ETG: طلب قيد المتابعة؛ المسؤول متاح مجدداً في 4 يناير 2027. بانتظار الموافقة والرابط الرسمي.'},
