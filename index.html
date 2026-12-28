@@ -2934,6 +2934,8 @@ function _mmtDateFmt(iso){ // YYYY-MM-DD -> MMDDYYYY (صيغة MakeMyTrip الم
 // الإمارات (دبي/أبوظبي/الشارقة) شكلها أبسط (بدون provinceId/searchValue)، بينما الرياض وإسطنبول
 // محتاجين حقول إضافية (provinceId/districtId/searchValue) — تم تأكيد الفرق فعليًا مش تخمين.
 const TRIP_CITY_CODES = {
+  'Doha':{cityId:1401,countryId:163,provinceId:0,districtId:0,searchValue:'19|1401*19*1401*1',destName:'Doha, Qatar'},
+  'Jeddah':{cityId:801,countryId:82,provinceId:10840,districtId:0,searchValue:'19|801*19*801*1',destName:'Jeddah, Makkah Province, Saudi Arabia'},
   'Dubai':{cityId:220, countryId:9}, 'دبي':{cityId:220, countryId:9},
   'Abu Dhabi':{cityId:766, countryId:9}, 'أبوظبي':{cityId:766, countryId:9},
   'Sharjah':{cityId:742, countryId:9}, 'الشارقة':{cityId:742, countryId:9},
@@ -2944,32 +2946,37 @@ const TRIP_CITY_CODES = {
   'Istanbul':{cityId:532, countryId:89, provinceId:100573, districtId:0, searchValue:'19|532*19*532'},
   'إسطنبول':{cityId:532, countryId:89, provinceId:100573, districtId:0, searchValue:'19|532*19*532'},
 };
-function _tripHotelUrl(city, ci, co){
+function getHotelOccupancy(){
+  const [rooms, adults] = (document.getElementById('hotelGuests')?.value || '1-2').split('-').map(Number);
+  return {rooms:rooms || 1, adults:adults || 2};
+}
+function _tripHotelUrl(city, ci, co, hotel, occupancy=getHotelOccupancy()){
   const c = TRIP_CITY_CODES[city];
   if (!c) return `https://www.trip.com/?Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942`;
   const hasProvince = c.provinceId !== undefined;
   let url = `https://ae.trip.com/hotels/list?flexType=1&fixedDate=0&cityId=${c.cityId}&countryId=${c.countryId}`;
-  url += `&cityName=${hasProvince ? encodeURIComponent(city) : ''}&destName=${encodeURIComponent(city)}&searchType=CT&optionId=${c.cityId}`;
+  url += `&cityName=${hasProvince ? encodeURIComponent(city) : ''}&destName=${encodeURIComponent(c.destName || city)}&searchType=CT&optionId=${c.cityId}`;
   if (hasProvince){
     url += `&provinceId=${c.provinceId}&districtId=${c.districtId}&searchWord=${encodeURIComponent(city)}&searchValue=${encodeURIComponent(c.searchValue)}`;
   }
-  url += `&checkin=${ci}&checkout=${co}&crn=1&adult=2&listFilters=29~1*29*1~2*2&curr=AED&locale=en-AE&old=1&Allianceid=10133460&SID=328745677`;
+  url += `&checkin=${ci}&checkout=${co}&crn=${occupancy.rooms}&adult=${occupancy.adults}&listFilters=29~1*29*1~${occupancy.adults}*2&curr=AED&locale=en-AE&old=1&Allianceid=10133460&SID=328745677`;
   return url;
 }
 const HOTEL_PROVIDERS = [
   {name:'Booking.com', color:'#003580',
     // 31 أغسطس 2026: رابط CJ ده Deep Linking:Yes فعليًا (مؤكد من لوحة CJ) — بنلف رابط بحث حقيقي
     // (بمدينة/تاريخ الزائر) جوه باراميتر ?url= بدل ما نوديه للصفحة الرئيسية العامة بس.
-    urlFn:(city,ci,co,hotel)=>{
+    urlFn:(city,ci,co,hotel,occupancy=getHotelOccupancy())=>{
       // Use the property name only for real inventory, never for generated demonstration hotels.
-      const query = hotel?.real && typeof hotel.name==='string' && hotel.name.trim() ? hotel.name.trim()+' '+city : city;
-      const dest = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(query)}&checkin=${ci}&checkout=${co}`;
+      const name = hotel?.real && typeof hotel.name==='string' ? hotel.name.trim() : '';
+      const query = name ? (name.toLowerCase().includes(city.toLowerCase()) ? name : name+' '+city) : city;
+      const dest = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(query)}&checkin=${ci}&checkout=${co}&group_adults=${occupancy.adults}&no_rooms=${occupancy.rooms}&group_children=0`;
       return `https://www.dpbolvw.net/click-101862803-17289006?url=${encodeURIComponent(dest)}`;
     },
     commission:{real:true, model:'percent', min:0.04, max:0.04, label:'4% من قيمة الإقامة المكتملة (CJ Affiliate)'}},
-  {name:'Agoda', color:'#5392f9', urlFn:(city,ci,co)=>`https://www.agoda.com/search?city=${encodeURIComponent(city)}&checkIn=${ci}&los=1&checkOut=${co}`, commission:{real:false}},
-  {name:'Expedia', color:'#fdc434', urlFn:(city,ci,co)=>`https://www.expedia.com/Hotel-Search?destination=${encodeURIComponent(city)}&startDate=${ci}&endDate=${co}`, commission:{real:false}, followUp:'27 ديسمبر 2026 — Admitad: برنامج الإمارات والسعودية يدعم Deep Link؛ طلب دعم مفتوح لتأكيد أهلية Metasearch. بانتظار الموافقة والرابط الرسمي.'},
-  {name:'Hotels.com', color:'#d0021b', urlFn:(city,ci,co)=>`https://www.hotels.com/search.do?destination=${encodeURIComponent(city)}&q-check-in=${ci}&q-check-out=${co}`, commission:{real:false}},
+  {name:'Agoda', color:'#5392f9', urlFn:(city,ci,co)=>`https://www.agoda.com/search?city=${encodeURIComponent(city)}&checkIn=${ci}&los=1&checkOut=${co}`, commission:{real:false}, followUp:'28 ديسمبر 2026 — Cuelinks رفض طلب Agoda حسب البريد؛ متابعة برنامج Agoda Affiliate الرسمي لتأكيد قبول Metasearch في الخليج.'},
+  {name:'Expedia', color:'#fdc434', urlFn:(city,ci,co)=>`https://www.expedia.com/Hotel-Search?destination=${encodeURIComponent(city)}&startDate=${ci}&endDate=${co}`, commission:{real:false}, followUp:'27 ديسمبر 2026 — Admitad: برنامج الإمارات والسعودية يدعم Deep Link؛ طلب دعم مفتوح لتأكيد أهلية Metasearch. 28 ديسمبر: لم تظهر موافقة في البريد؛ المسار البديل Expedia Group بعد تأكيد الأهلية.'},
+  {name:'Hotels.com', color:'#d0021b', urlFn:(city,ci,co)=>`https://www.hotels.com/search.do?destination=${encodeURIComponent(city)}&q-check-in=${ci}&q-check-out=${co}`, commission:{real:false}, followUp:'28 ديسمبر 2026 — لم تظهر موافقة في البريد؛ برنامج CJ Hotels.com Rest of EMEA متاح للتقديم؛ يلزم تأكيد أهلية Metasearch وDeep Link.'},
   {name:'MakeMyTrip', color:'#eb2026',
     // UAE hotel city/date search for 4 documented cities; attribution awaiting Cuelinks confirmation.
     urlFn:(city,ci,co)=>{
@@ -3248,7 +3255,7 @@ function renderHotelResults(){
           <div class="hotel-provider-row">
             <div class="hp-name" style="color:${p.color};">${p.name} ${referralPendingBadge(p)}</div>
             <div class="hp-price">${fmtPrice(p.price)} <span style="font-size:10px; color:var(--dim); font-weight:400;">${currentLang==='ar'?'تقديري/ليلة':'est./night'}</span></div>
-            <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(dest.cityEn, checkin, checkout, h)}" data-price="${p.price}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
+            <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(dest.cityEn, checkin, checkout, h, getHotelOccupancy())}" data-price="${p.price}" data-estimate-base="${h.real ? p.price * nightsBetween(checkin, checkout) * getHotelOccupancy().rooms : 0}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
           </div>`).join('')}
       </div>
     </div>`;
@@ -3265,7 +3272,7 @@ function renderHotelResults(){
   document.querySelectorAll('[data-provider-url]').forEach(btn=>{
     btn.onclick = ()=>{
       const providerName = btn.getAttribute('data-provider-name');
-      trackClick(providerName, parseFloat(btn.getAttribute('data-price')) || 0, 'hotel');
+      trackClick(providerName, parseFloat(btn.getAttribute('data-price')) || 0, 'hotel', Number(btn.getAttribute('data-estimate-base')) || 0);
       window.open(btn.getAttribute('data-provider-url'), '_blank', 'noopener');
     };
   });
@@ -3292,13 +3299,13 @@ function openHotelProviders(hotelId, roomPrice){
     <div class="hotel-provider-row">
       <div class="hp-name" style="color:${p.color};">${p.name} ${referralPendingBadge(p)}</div>
       <div class="hp-price">${fmtPrice(p.price)} <span style="font-size:10px; color:var(--dim); font-weight:400;">${currentLang==='ar'?'تقديري/ليلة':'est./night'}</span></div>
-      <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(dest.cityEn, checkin, checkout, h)}" data-price="${p.price}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
+      <button data-provider-name="${p.name}" data-provider-url="${p.urlFn(dest.cityEn, checkin, checkout, h, getHotelOccupancy())}" data-price="${p.price}" data-estimate-base="${h.real ? p.price * nightsBetween(checkin, checkout) * getHotelOccupancy().rooms : 0}">${currentLang==='ar'?'احجز الآن':'Book now'}</button>
     </div>`).join('');
   // إصلاح 18 أغسطس 2026: نفس إصلاح parseFloat أعلاه — القراءة الآن من data-price الخام بدل النص المنسّق.
   panel.querySelectorAll('[data-provider-url]').forEach(btn=>{
     btn.onclick = ()=>{
       const providerName = btn.getAttribute('data-provider-name');
-      trackClick(providerName, parseFloat(btn.getAttribute('data-price')) || 0, 'hotel');
+      trackClick(providerName, parseFloat(btn.getAttribute('data-price')) || 0, 'hotel', Number(btn.getAttribute('data-estimate-base')) || 0);
       window.open(btn.getAttribute('data-provider-url'), '_blank', 'noopener');
     };
   });
@@ -3758,24 +3765,24 @@ const PARTNERS = [
   {name:'Wingie', logo:'https://logo.clearbit.com/wingie.com', site:'https://www.wingie.com', type:'ota', trust:88, color:'#7c3aed', commission:{real:false}, note:true},
   {name:'MakeMyTrip', logo:'https://logo.clearbit.com/makemytrip.com', site:'https://ae.makemytrip.global/flights/', type:'ota', trust:93, color:'#eb2026',
     // UAE search URL observed on the actual MakeMyTrip site, both one-way and return.
-    urlFn:(fromIata,toIata,dep,ret)=>{
+    urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       const fallback='https://ae.makemytrip.global/flights/';
       const date=iso=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||'')) return ''; const [y,m,d]=iso.split('-'); return d+'/'+m+'/'+y;};
       const from=String(fromIata||'').toUpperCase(), to=String(toIata||'').toUpperCase();
       const d=date(dep), r=date(ret);
       if(!/^[A-Z]{3}$/.test(from)||!/^[A-Z]{3}$/.test(to)||!d||(ret&&!r)) return fallback;
       const itinerary=from+'-'+to+'-'+d+(r?'_'+to+'-'+from+'-'+r:'');
-      return 'https://ae.makemytrip.global/flight/search?tripType='+(r?'R':'O')+'&itinerary='+itinerary+'&paxType=A-1_C-0_I-0&cabinClass=E'+(r?'&forwardFlowRequired=true&mpo=&semType=':'')+'&intl=true&lang=eng';
+      return 'https://ae.makemytrip.global/flight/search?tripType='+(r?'R':'O')+'&itinerary='+itinerary+'&paxType=A-'+pax.adults+'_C-'+pax.children+'_I-'+pax.infants+'&cabinClass=E'+(r?'&forwardFlowRequired=true&mpo=&semType=':'')+'&intl=true&lang=eng';
     },
     commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: حملة الطيران 93 متوقفة؛ بديل CPC لبلجيكا فقط. لا توجد حملة طيران مناسبة في Admitad؛ 28 ديسمبر 2026 — دعم واتساب أكد تصعيد الطلب لفريق myPartner؛ البوابة المرسلة للهند فقط وتطلب +91 وPAN. بانتظار تواصل الفريق المختص بالإمارات. رابط البحث المباشر متاح دون عمولة حالياً.'},
   {name:'Trip.com', logo:'https://logo.clearbit.com/trip.com', site:'https://www.trip.com/?Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942', type:'ota', trust:95, color:'#2a67f4',
     // 12 سبتمبر 2026: رابط بحث طيران حقيقي (اتأكد من بحث وهمي فعلي بعته أحمد) — بيستخدم أكواد IATA
     // عادية زي ما هي عندنا بالفعل، بدون أي خريطة مدن مطلوبة. نفس معرّفات تتبع العمولة الأصلية
     // (Allianceid/SID/trip_sub1/trip_sub3) مضافة على نفس الرابط عشان العمولة تفضل متتبَّعة.
-    urlFn:(fromIata,toIata,dep,ret)=>{
+    urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       const triptype = ret ? 'rt' : 'ow';
       const retParam = ret ? `&rdate=${ret}` : '';
-      return `https://ae.trip.com/flights/showfarefirst?dcity=${fromIata.toLowerCase()}&acity=${toIata.toLowerCase()}&ddate=${dep}${retParam}&triptype=${triptype}&class=y&lowpricesource=searchform&quantity=1&searchboxarg=t&nonstoponly=off&locale=en-AE&curr=AED&Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942`;
+      return `https://ae.trip.com/flights/showfarefirst?dcity=${fromIata.toLowerCase()}&acity=${toIata.toLowerCase()}&ddate=${dep}${retParam}&triptype=${triptype}&class=y&lowpricesource=searchform&quantity=${pax.adults}&searchboxarg=t&nonstoponly=off&locale=en-AE&curr=AED&Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942`;
     },
     commission:{real:true, model:'percent', min:0.005, max:0.03, label:'0.5%–3% طيران (Trip.com Affiliate)'}},
   {name:'Turna.com', logo:'https://logo.clearbit.com/turna.com', site:'https://www.turna.com', type:'ota', trust:85, color:'#f2994a', commission:{real:false}},
@@ -3784,9 +3791,9 @@ const PARTNERS = [
   {name:'Booking.com', logo:'https://logo.clearbit.com/booking.com', site:'https://www.kqzyfj.com/click-101862803-17289007', type:'ota', trust:98, color:'#003580',
     // 31 أغسطس 2026: نفس فكرة الفنادق فوق — رابط CJ ده Deep Linking:Yes، فبنلف رابط بحث طيران حقيقي
     // (من/إلى/تاريخ الزائر الفعلي) جوه ?url= بدل التوجيه لصفحة booking.com/flights العامة بس.
-    urlFn:(fromIata,toIata,dep,ret)=>{
+    urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       const p = ret ? `&type=ROUNDTRIP&return=${ret}` : `&type=ONEWAY`;
-      const dest = `https://www.booking.com/flights/index.html?from=${fromIata}.AIRPORT&to=${toIata}.AIRPORT&depart=${dep}${p}&adults=1&cabinClass=ECONOMY`;
+      const dest = `https://www.booking.com/flights/index.html?from=${fromIata}.AIRPORT&to=${toIata}.AIRPORT&depart=${dep}${p}&adults=${pax.adults}&cabinClass=ECONOMY`;
       return `https://www.kqzyfj.com/click-101862803-17289007?url=${encodeURIComponent(dest)}`;
     },
     commission:{real:true, model:'flat', amount:2, currency:'USD', label:'من $2 لكل حجز طيران مكتمل (CJ Affiliate)'}},
@@ -3804,7 +3811,7 @@ const PARTNERS = [
     // 12 سبتمبر 2026: رابط بحث حقيقي (اتأكد الشكل من رابط بحث وهمي بعته أحمد فعليًا) — بمسار وتاريخ
     // الزائر الفعلي، لكن بدون عمولة لحد ما يتم التسجيل والموافقة فى DCM Network (Almosafer).
     // لما توافق DCM Network، هنلف نفس الرابط ده جوه رابط التتبع بتاعهم زي باقي الشركاء.
-    urlFn:(fromIata,toIata,dep,ret)=>{
+    urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       return ret
         ? `https://ae.almosafer.com/en/flights/${fromIata}-${toIata}/${dep}/${ret}/Economy/1Adult`
         : `https://ae.almosafer.com/en/flights/${fromIata}-${toIata}/${dep}/Economy/1Adult`;
@@ -3812,7 +3819,7 @@ const PARTNERS = [
     commission:{real:false}, followUp:'DCM Network: الحملة متوقفة؛ متابعة إعادة التفعيل'},
 
   {name:'Skyscanner', logo:'https://logo.clearbit.com/skyscanner.net', site:'https://www.skyscanner.net', type:'meta', trust:96, color:'#0764d4', commission:{real:false},
-    urlFn:(fromIata,toIata,dep,ret)=>{
+    urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       const d = _flightDateParts(dep), r = _flightDateParts(ret);
       const dStr = d ? d.y.slice(2)+d.m+d.d : '';
       const rStr = r ? r.y.slice(2)+r.m+r.d+'/' : '';
@@ -4516,7 +4523,7 @@ function renderPriceOptionsList(basePrice, fOut, fIn, fromAp, toAp, depVal, retV
   // معنى تظهر كخيار "احجز الآن" لسعر تذكرة؛ ظهورها الترويجي منفصل عبر renderFlightExtrasPromo.
   const otaOptions = PARTNERS.filter(p=>p.type!=='travel_extra').map((p,i)=>{
     let liveUrl = p.site;
-    if (p.urlFn) { try{ liveUrl = p.urlFn(fromAp.code, toAp.code, depVal, retVal) || p.site; }catch(_e){ liveUrl = p.site; } }
+    if (p.urlFn) { try{ liveUrl = p.urlFn(fromAp.code, toAp.code, depVal, retVal, {...paxState}) || p.site; }catch(_e){ liveUrl = p.site; } }
     return {...p, site: liveUrl, price: Math.round(basePrice * (1 + i*0.012 + (i%3)*0.004))};
   });
   // ⚠️ إصلاح 13 سبتمبر 2026: لو رحلة الذهاب والعودة بشركتين مختلفتين (مثلاً الاتحاد ذهاب + العربية
@@ -4530,7 +4537,7 @@ function renderPriceOptionsList(basePrice, fOut, fIn, fromAp, toAp, depVal, retV
     const buildLeg = (airlineName, legFromCode, legToCode, legDate, legPrice, legTag) => {
       const base = AIRLINE_DIRECT_PARTNERS.find(p=>p.airlineName===airlineName) || {name:airlineName+' — حجز مباشر', site:'#', color:'var(--blue)'};
       let liveUrl = base.site;
-      if (base.urlFn) { try{ liveUrl = base.urlFn(legFromCode, legToCode, legDate, null) || base.site; }catch(_e){ liveUrl = base.site; } }
+      if (base.urlFn) { try{ liveUrl = base.urlFn(legFromCode, legToCode, legDate, null, {...paxState}) || base.site; }catch(_e){ liveUrl = base.site; } }
       airlineOptions.push({...base, site: liveUrl, price: legPrice, isAirlineDirect:true, legTag});
     };
     buildLeg(fOut.airline, fromAp.code, toAp.code, depVal, fOut.price, 'outbound');
@@ -4540,7 +4547,7 @@ function renderPriceOptionsList(basePrice, fOut, fIn, fromAp, toAp, depVal, retV
     uniqueAirlines.forEach(a=>{
       const base = AIRLINE_DIRECT_PARTNERS.find(p=>p.airlineName===a) || {name:a+' — حجز مباشر', site:'#', color:'var(--blue)'};
       let liveUrl = base.site;
-      if (base.urlFn) { try{ liveUrl = base.urlFn(fromAp.code, toAp.code, depVal, retVal) || base.site; }catch(_e){ liveUrl = base.site; } }
+      if (base.urlFn) { try{ liveUrl = base.urlFn(fromAp.code, toAp.code, depVal, retVal, {...paxState}) || base.site; }catch(_e){ liveUrl = base.site; } }
       airlineOptions.push({...base, site: liveUrl, price: basePrice, isAirlineDirect:true});
     });
   }
@@ -5235,9 +5242,9 @@ async function loadUserStatsFromSupabase(){
 }
 
 
-function trackClick(partnerName, price, source){
+function trackClick(partnerName, price, source, estimateBase=price){
   const id = 'CLK-'+Date.now()+'-'+Math.floor(Math.random()*1000);
-  trackingClicks.push({id, partner:partnerName, price, currency:currentCurrency, time:new Date().toISOString(), status:'clicked'});
+  trackingClicks.push({id, partner:partnerName, price, currency:'AED', time:new Date().toISOString(), status:'clicked'});
 
   // العمولة تُحتسب فقط للشركات المربوطة فعليًا برابط تتبع حقيقي (commission.real === true)،
   // وباستخدام النسبة الرسمية المعلنة من كل برنامج (منتصف النطاق) — راجع تعليق PARTNERS أعلاه.
@@ -5245,13 +5252,13 @@ function trackClick(partnerName, price, source){
   // فقط النقرة نفسها تُسجَّل، لأنها الشيء الحقيقي الوحيد المتاح حاليًا.
   const partner = findCommissionSource(partnerName, source);
   let clickEstimate = null;
-  if(partner && partner.commission && partner.commission.real){
+  if(partner?.commission?.real && Number.isFinite(estimateBase) && estimateBase > 0 && partnerName !== 'Air India'){
     let commAmt = 0;
     if(partner.commission.model === 'percent'){
       const midPct = (partner.commission.min + partner.commission.max) / 2;
-      commAmt = Math.round((price||0) * midPct * 100) / 100;
+      commAmt = Math.round(estimateBase * midPct * 100) / 100;
     } else if(partner.commission.model === 'flat'){
-      commAmt = partner.commission.amount;
+      commAmt = Math.round(partner.commission.amount / (RATES[partner.commission.currency || 'AED'] || 1) * 100) / 100;
     }
     clickEstimate = commAmt;
     trackingCommissions.push({id:'COM-'+id, clickId:id, partner:partnerName, amount:commAmt, status:'pending', time:new Date().toISOString(), estimated:true});
@@ -5263,13 +5270,14 @@ function trackClick(partnerName, price, source){
   (async ()=>{
     try{
       const { data: clickRow, error: clickErr } = await sb.from('tracking_clicks')
-        .insert({ partner_name: partnerName, price, currency: currentCurrency, status: 'clicked' })
+        .insert({ partner_name: partnerName, price, currency: 'AED', status: 'clicked' })
         .select().single();
       if(clickErr) throw clickErr;
-      if(partner && partner.commission && partner.commission.real){
-        await sb.from('commissions').insert({
-          click_id: clickRow.id, partner_name: partnerName, amount: clickEstimate ?? 0, status: 'pending'
+      if(clickEstimate !== null){
+        const {error: commissionErr} = await sb.from('commissions').insert({
+          click_id: clickRow.id, partner_name: partnerName, amount: clickEstimate, status: 'pending'
         });
+        if(commissionErr) throw commissionErr;
       }
     }catch(e){
       console.error('Supabase tracking write failed (UI still updated locally):', e);
@@ -5995,7 +6003,7 @@ function renderCommSubtab(tab){
 // FlightAware) لمقارنته تلقائيًا بعمولات الحجوزات الفعلية — يُحفظ في المتصفح فقط (localStorage)،
 // وليس رقمًا حقيقيًا يجلبه النظام من أي API فوترة.
 function commUsageHTML(){
-  const totalComm = trackingCommissions.reduce((a,b)=>a+b.amount,0);
+  const totalComm = trackingCommissions.filter(c=>c.status==='pending').reduce((a,b)=>a+b.amount,0);
   const confirmedComm = trackingCommissions.filter(c=>c.status==='confirmed').reduce((a,b)=>a+b.amount,0);
   const bookings = trackingClicks.filter(c=>c.status==='confirmed').length;
   let apiCost = 0;
@@ -6015,7 +6023,7 @@ function commUsageHTML(){
       <div class="stat-card"><div class="lbl">إجمالي الحسابات المسجّلة</div><div class="val">${userStats.total.toLocaleString()}</div><div class="change">كل من أنشأ حسابًا على المنصة</div></div>
       <div class="stat-card"><div class="lbl">نشطون خلال 24 ساعة</div><div class="val green">${userStats.dau.toLocaleString()}</div><div class="change">DAU — سجّلوا دخولًا آخر يوم</div></div>
       <div class="stat-card"><div class="lbl">نشطون خلال 30 يومًا</div><div class="val">${userStats.mau.toLocaleString()}</div><div class="change">MAU — سجّلوا دخولًا آخر شهر</div></div>
-      <div class="stat-card"><div class="lbl">الحجوزات المؤكدة</div><div class="val gold">${bookings.toLocaleString()}</div><div class="change">إجمالي العمولات: AED ${totalComm.toLocaleString()}</div></div>
+      <div class="stat-card"><div class="lbl">الحجوزات المؤكدة</div><div class="val gold">${bookings.toLocaleString()}</div><div class="change">العمولات المؤكدة: AED ${confirmedComm.toLocaleString()}</div></div>
     </div>
     <h3 style="font-size:14.5px; margin:22px 0 10px;">هل تغطي العمولة تكلفة اشتراك API تتبع الطيران؟</h3>
     <div style="background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:520px;">
@@ -6039,21 +6047,21 @@ function commUsageHTML(){
 }
 function commOverviewHTML(){
   const totalClicks = trackingClicks.length;
-  const totalComm = trackingCommissions.reduce((a,b)=>a+b.amount,0);
+  const totalComm = trackingCommissions.filter(c=>c.status==='pending').reduce((a,b)=>a+b.amount,0);
   const confirmed = trackingCommissions.filter(c=>c.status==='confirmed').length;
   const pending = trackingCommissions.filter(c=>c.status==='pending').length;
   const bookings = trackingClicks.filter(c=>c.status==='confirmed').length;
   const rate = totalClicks>0 ? ((bookings/totalClicks)*100).toFixed(1) : '0.0';
-  const linkedCount = [...PARTNERS, ...AIRLINE_DIRECT_PARTNERS].filter(p=>p.commission && p.commission.real).length;
+  const linkedCount = [...PARTNERS, ...HOTEL_PROVIDERS, ...AIRLINE_DIRECT_PARTNERS].filter(p=>p.commission && p.commission.real).length;
   return `
     <div class="stat-grid">
       <div class="stat-card"><div class="lbl">إجمالي النقرات</div><div class="val">${totalClicks.toLocaleString()}</div><div class="change">عبر ${PARTNERS.length+AIRLINE_DIRECT_PARTNERS.length} جهات</div></div>
-      <div class="stat-card"><div class="lbl">تقدير العمولة (${linkedCount} شركات مربوطة فعليًا)</div><div class="val gold">AED ${totalComm.toLocaleString()}</div><div class="change">${confirmed} مؤكدة · ${pending} معلقة</div></div>
+      <div class="stat-card"><div class="lbl">تقديرات النقرات غير المؤكدة (${linkedCount} روابط مفعلة)</div><div class="val gold">AED ${totalComm.toLocaleString()}</div><div class="change">${confirmed} مؤكدة · ${pending} معلقة</div></div>
       <div class="stat-card"><div class="lbl">معدل التحويل</div><div class="val green">${rate}%</div><div class="change">نقرة → حجز مؤكد</div></div>
       <div class="stat-card"><div class="lbl">الشركاء النشطون</div><div class="val">${PARTNERS.length+AIRLINE_DIRECT_PARTNERS.length}</div><div class="change">${linkedCount} مربوطة فعليًا برابط تتبع</div></div>
     </div>
     <p style="font-size:11px; color:var(--dim); margin-top:10px; background:var(--card2); border:1px dashed var(--border); border-radius:9px; padding:12px;">
-      "تقدير العمولة" أعلاه يشمل السجلات المحفوظة للشركاء المربوطين عند تسجيل النقرة، وهو تقدير لا يعني إتمام الحجز. MakeMyTrip غير مفعّل للعمولات حاليًا.
+      "تقدير العمولة" أعلاه يشمل السجلات غير المؤكدة فقط، وهو تقدير لا يعني إتمام الحجز. MakeMyTrip غير مفعّل للعمولات حاليًا.
       تُحسب التقديرات وفق نسب البرامج المسجلة في الموقع. باقي الشركات لا تُحتسب لها أي
       عمولة حتى يتم التسجيل الفعلي في برنامجها. الرقم المؤكد النهائي لكل حجز يبقى دائمًا في لوحة
       الشبكة نفسها مباشرة: <a href="https://www.cuelinks.com" target="_blank" style="color:var(--blue-l);">Cuelinks</a> ·
@@ -6087,11 +6095,11 @@ function commClicksHTML(){
     </table>`;
 }
 function commBookingsHTML(){
-  const rows = trackingCommissions.slice().reverse().slice(0,60);
+  const rows = trackingCommissions.filter(c=>c.status==='confirmed').slice().reverse().slice(0,60);
   return `
-    <p style="font-size:12px; color:var(--dim); margin-bottom:14px;">الحجوزات تُسجَّل تلقائيًا عند تأكيد الشريك (عبر Postback API فور الربط الفعلي). العمولة هنا تقدير مبني على النسب الحقيقية المعلنة — راجع تبويب "العمولات" للتفاصيل.</p>
+    <p style="font-size:12px; color:var(--dim); margin-bottom:14px;">السجلات المؤكدة فقط؛ النقرات والتقديرات ليست حجوزات. التأكيد بعد المطابقة مع تقارير الشريك أو Postback عند تفعيله.</p>
     <table class="data">
-      <thead><tr><th>الوقت</th><th>الشريك</th><th>قيمة الحجز</th><th>العمولة (تقدير)</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>الوقت</th><th>الشريك</th><th>السعر عند النقر (ليس قيمة الحجز)</th><th>العمولة المسجلة كمؤكدة</th><th>الحالة</th></tr></thead>
       <tbody>
         ${rows.map(c=>{
           const clickRow = trackingClicks.find(cl=>cl.id===c.clickId);
@@ -6104,15 +6112,15 @@ function commBookingsHTML(){
     </table>`;
 }
 function commCommissionsHTML(){
-  const total = trackingCommissions.reduce((a,b)=>a+b.amount,0);
+  const total = trackingCommissions.filter(c=>c.status==='pending').reduce((a,b)=>a+b.amount,0);
   const confirmed = trackingCommissions.filter(c=>c.status==='confirmed').reduce((a,b)=>a+b.amount,0);
   // ديناميكي بدل رقم ثابت (كان "4 شركات" مكتوب يدوي وبقى غلط بمجرد ما Booking.com اتربط) — بيتحدث لوحده
-  const linkedCount = [...PARTNERS, ...AIRLINE_DIRECT_PARTNERS].filter(p=>p.commission && p.commission.real).length;
+  const linkedCount = [...PARTNERS, ...HOTEL_PROVIDERS, ...AIRLINE_DIRECT_PARTNERS].filter(p=>p.commission && p.commission.real).length;
   return `
     <div class="stat-grid" style="margin-bottom:24px;">
-      <div class="stat-card"><div class="lbl">إجمالي التقدير (${linkedCount} شركات مربوطة)</div><div class="val gold">AED ${total.toLocaleString()}</div></div>
+      <div class="stat-card"><div class="lbl">تقديرات النقرات غير المؤكدة (${linkedCount} روابط مفعلة)</div><div class="val gold">AED ${total.toLocaleString()}</div></div>
       <div class="stat-card"><div class="lbl">مؤكدة</div><div class="val green">AED ${confirmed.toLocaleString()}</div></div>
-      <div class="stat-card"><div class="lbl">معلقة</div><div class="val">AED ${(total-confirmed).toLocaleString()}</div></div>
+      
     </div>
     <h3 style="font-size:14.5px; margin-bottom:10px;">آلية الحساب — نسب رسمية حقيقية معلنة (وليست تقديرًا عشوائيًا)</h3>
     <ul style="color:var(--dim); font-size:12.5px; line-height:2; padding-inline-start:20px;">
@@ -6127,7 +6135,7 @@ function commCommissionsHTML(){
     </ul>
     <p style="font-size:11px; color:var(--dim); margin-top:14px; background:var(--card2); border:1px dashed var(--border); border-radius:9px; padding:12px;">
       الأرقام هنا تقدير محسوب محليًا بمنتصف النطاق الرسمي المعلن من كل برنامج — أدق بكثير من تقدير
-      عشوائي، لكنها ليست الرقم النهائي المؤكد. الرقم الحقيقي الفعلي لكل حجز يصل فقط بعد التأكيد من
+      عشوائي، لكنها ليست الرقم النهائي المؤكد. تقدير الفنادق الجديد يأخذ الليالي والغرف في الاعتبار عند توفر فندق حقيقي. لا تقدير لـ Air India دون السعر الأساسي؛ السجلات القديمة تحتاج مطابقة العملة. الرقم الحقيقي الفعلي لكل حجز يصل فقط بعد التأكيد من
       الشريك نفسه، ويظهر في لوحته الخاصة (Cuelinks / Trip.com Affiliate / Travelpayouts) وليس هنا.
     </p>`;
 }
