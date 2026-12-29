@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
-(async()=>{const root=path.resolve(__dirname,'..');let mode='disabled';
+(async()=>{const root=path.resolve(__dirname,'..');let mode='disabled',bookingRequests=[];
 const server=http.createServer((req,res)=>{
  if(req.url.startsWith('/api/live-')){
  res.setHeader('Content-Type','application/json');
@@ -7,8 +7,8 @@ const server=http.createServer((req,res)=>{
  const q=new URL(req.url,'http://local').searchParams;
  if(req.url.startsWith('/api/live-hotels'))return res.end(JSON.stringify({source:'Test fixture',currency:'AED',retrievedAt:new Date().toISOString(),properties:[{name:'Fixture Hotel',nightly:321,rating:4.2,website:'https://example.com'}]}));
  const base={source:'Test fixture',currency:'AED',retrievedAt:new Date().toISOString()};
- if(q.has('booking_token'))return res.end(JSON.stringify({...base,stage:'booking',options:[{agent:'Air Arabia',price:1400,referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}},{agent:'Mytrip',price:1410,referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}}]}));
- if(!q.get('return_date')){const out=q.get('origin')==='AUH';return res.end(JSON.stringify({...base,stage:'one-way',flights:[{price:out?650:700,duration:200,booking_token:'one',segments:[out?{from:'AUH',to:'CAI',depart:'2027-07-04 12:00',arrive:'2027-07-04 14:00',airline:'Air Arabia',number:'G9 1',minutes:210}:{from:'CAI',to:'AUH',depart:'2027-09-01 12:00',arrive:'2027-09-01 16:20',airline:'Air Arabia',number:'G9 2',minutes:200}]}]}));}
+ if(q.has('booking_token')){bookingRequests.push([q.get('origin'),q.get('destination'),q.get('return_date'),q.get('booking_token')]);return res.end(JSON.stringify({...base,stage:'booking',options:[{agent:'Air Arabia',price:1400,referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}},{agent:'Mytrip',price:1410,referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}}]}));}
+ if(!q.get('return_date')){const out=q.get('origin')==='AUH';return res.end(JSON.stringify({...base,stage:'one-way',flights:[{price:out?650:700,duration:200,booking_token:out?'out-a':'ret-a',segments:[out?{from:'AUH',to:'CAI',depart:'2027-07-04 12:00',arrive:'2027-07-04 14:00',airline:'Air Arabia',number:'G9 1',minutes:210}:{from:'CAI',to:'AUH',depart:'2027-09-01 12:00',arrive:'2027-09-01 16:20',airline:'Air Arabia',number:'G9 2',minutes:200}]},{price:out?750:800,duration:220,booking_token:out?'out-b':'ret-b',segments:[out?{from:'AUH',to:'CAI',depart:'2027-07-04 15:00',arrive:'2027-07-04 17:00',airline:'EgyptAir',number:'MS 1'}:{from:'CAI',to:'AUH',depart:'2027-09-01 17:00',arrive:'2027-09-01 21:00',airline:'EgyptAir',number:'MS 2'}]}]}));}
  if(q.has('departure_token'))return res.end(JSON.stringify({...base,stage:'return',flights:[{price:1400,duration:200,booking_token:'ret',segments:[{from:'CAI',to:'AUH',depart:'2027-09-01 12:00',arrive:'2027-09-01 16:20',airline:'Air Arabia',number:'G9 2',minutes:200}]}]}));
  return res.end(JSON.stringify({...base,stage:'outbound',flights:[{price:1234,duration:210,departure_token:'abc',segments:[{from:'AUH',to:'CAI',depart:'2027-07-04 12:00',arrive:'2027-07-04 14:00',airline:'Air Arabia',number:'G9 1',minutes:210}]}]}));
  }
@@ -23,23 +23,27 @@ const searchRect=await page.locator('.pt-home-main').boundingBox(),videoRect=awa
 await page.locator('.pt-theme-picker').selectOption('white');await page.evaluate(()=>{
  function locate(code){for(let ci=0;ci<COUNTRIES.length;ci++){const ai=COUNTRIES[ci].airports.findIndex(a=>a.code===code);if(ai>=0)return [ci,ai]}}
  [fromIdx,fromApIdx]=locate('AUH');[toIdx,toApIdx]=locate('CAI');renderFlagDisplays();document.querySelector('.trip-tabs [data-i18n="trip_round"]').click();document.getElementById('depDate').value='2027-07-04';document.getElementById('retDate').value='2027-09-01';setPaxValue('adults',2);
-});await page.locator('#searchBtn').click();await page.getByText('خدمة الأسعار التجريبية غير مفعّلة بعد.',{exact:true}).waitFor();await page.locator('#resultsPage .pt-more-partners summary').click();await page.getByRole('link',{name:'فتح نتائج الرحلة لدى EaseMyTrip'}).waitFor();
+});await page.locator('#searchBtn').click();await page.getByText('تعذر تحميل الأسعار لهذا الاتجاه.',{exact:true}).first().waitFor();await page.locator('#resultsPage .pt-more-partners summary').click();await page.getByRole('link',{name:'فتح نتائج الرحلة لدى EaseMyTrip'}).waitFor();
 assert.equal(await page.locator('#resultsPage .pt-live-root').getByText('MakeMyTrip',{exact:true}).count(),1);
 mode='live';await page.locator('#backHome').click();await page.locator('#searchBtn').click();
-await page.locator('.pt-return-option input').waitFor();assert.equal(await page.locator('.pt-return-option input').isChecked(),true);
-assert.equal(await page.locator('#pairedFlights .pt-pair > .pt-pair-leg').count(),2);
-assert.match(await page.locator('#pairedFlights .pt-pair-price').innerText(),/1,400|١٬٤٠٠/);
-assert.equal(await page.locator('#pairedFlights').getByText('ضمن الإجمالي',{exact:true}).count(),2);
-await page.getByRole('button',{name:'فحص سعر كل اتجاه منفردًا'}).click();
-await page.getByText(/مجموع التذكرتين المستقلتين/).waitFor();
-assert.match(await page.locator('.pt-fare-breakdown').innerText(),/1,350|١٬٣٥٠/);
-assert.match(await page.locator('#pairedFlights .pt-pair-price').innerText(),/1,400|١٬٤٠٠/);
+await page.locator('.pt-split-card').first().waitFor();
+assert.equal(await page.locator('.pt-split-column').count(),2);
+assert.equal(await page.locator('.pt-split-card').count(),4);
+await page.locator('.pt-split-column').nth(0).getByText('العربية للطيران · Air Arabia',{exact:true}).locator('xpath=ancestor::article').getByRole('button',{name:'اختيار'}).click();
+await page.locator('.pt-split-column').nth(1).getByText('مصر للطيران · EgyptAir',{exact:true}).locator('xpath=ancestor::article').getByRole('button',{name:'اختيار'}).click();
+assert.match(await page.locator('.pt-split-summary').innerText(),/1,450|١٬٤٥٠/);
+await page.getByRole('button',{name:'عرض جهات الحجز'}).click();
+await page.getByRole('heading',{name:'حجز رحلة العودة'}).waitFor();
+assert.deepEqual(bookingRequests.slice(-2),[['AUH','CAI','','out-a'],['CAI','AUH','','ret-b']]);
+assert.equal(await page.locator('.pt-booking-offers').count(),2);
+assert.doesNotMatch(await page.locator('#resultsPage').innerText(),/العمولة غير مؤكدة|قيد المتابعة|غير متتبع/);
+await page.getByRole('button',{name:'تذكرة ذهاب وعودة واحدة'}).click();
+await page.getByRole('button',{name:'عرض رحلات العودة المتاحة'}).first().click();
+await page.locator('.pt-return-option input').waitFor();
+assert.equal(await page.locator('.pt-return-option input').isChecked(),true);
 await page.getByRole('button',{name:'مقارنة جهات الحجز'}).click();
-await page.locator('.pt-airline-offer').getByText('العربية للطيران · Air Arabia',{exact:true}).waitFor();assert.equal(await page.locator('.pt-booking-offers').getByText('Mytrip',{exact:true}).count(),1);
-assert.equal(await page.locator('#customComboSlot .pt-pair .pt-pair-leg').count(),2);
+await page.locator('.pt-airline-offer').getByText('العربية للطيران · Air Arabia',{exact:true}).waitFor();
 assert.match(await page.locator('#customComboSlot .pt-pair-price').innerText(),/آخر إجمالي من البحث/);
-assert.match(await page.locator('.pt-airline-offer').innerText(),/1400|1,400|١٬٤٠٠/);
-assert.match(await page.locator('.pt-airline-offer').innerText(),/2 مسافر/);
 await page.locator('#backHome').click();await page.locator('.hs-tab[data-hs="hotels"]').click();
 await page.evaluate(()=>{const sel=document.getElementById('hotelDest');sel.value=String(HOTEL_CITIES.findIndex(c=>c.cityEn==='Cairo'));document.getElementById('hotelCheckin').value='2027-07-04';document.getElementById('hotelCheckout').value='2027-07-08';document.getElementById('hotelGuests').value='1-2';});
 await page.locator('#hotelSearchBtn').click();await page.getByText('Fixture Hotel',{exact:true}).waitFor();assert.equal(await page.locator('#hotelResultsList').getByText('EaseMyTrip',{exact:true}).count(),1);
