@@ -56,6 +56,18 @@ const PrimeTravelRank=(()=>{
   function selectionTotal(selection){
     return eligible(selection?.out)&&eligible(selection?.ret)?price(selection.out)+price(selection.ret):null;
   }
+  function itineraryKey(f){
+    if(!Array.isArray(f?.segments)||!f.segments.length||f.segments.some(s=>![s.number,s.from,s.to,s.depart,s.arrive].every(x=>typeof x==='string'&&x.trim())))return null;
+    return f.segments.map(s=>[s.number,s.from,s.to,s.depart,s.arrive].join('|')).join(';');
+  }
+  function roundTripBookingQuery(q,out,ret,pair){
+    if(!q?.return_date||!itineraryKey(out)||!itineraryKey(ret)||!pair?.out?.departure_token||!pair?.ret?.booking_token)return null;
+    if(itineraryKey(out)!==itineraryKey(pair.out)||itineraryKey(ret)!==itineraryKey(pair.ret))return null;
+    const first=out.segments[0],last=out.segments.at(-1),back=ret.segments[0],end=ret.segments.at(-1);
+    if(first.from!==q.origin||last.to!==q.destination||back.from!==q.destination||end.to!==q.origin||first.depart?.slice(0,10)!==q.departure_date||back.depart?.slice(0,10)!==q.return_date)return null;
+    const {departure_token,booking_token,...base}=q;
+    return {...base,booking_token:pair.ret.booking_token};
+  }
   function baggageMatches(o,filter){
     if(filter==='all')return true;
     const b=o?.baggage;
@@ -66,7 +78,7 @@ const PrimeTravelRank=(()=>{
     return false;
   }
   function bestOffer(options,filter='all'){return (options||[]).filter(o=>o.action?.kind==='selected_offer_redirect'&&Number.isFinite(o.price)&&o.price>0&&baggageMatches(o,filter)).sort((a,b)=>a.price-b.price)[0]||null;}
-  return {order,pairs,comparisonList,selectLeg,selectionTotal,baggageMatches,bestOffer};
+  return {order,pairs,comparisonList,selectLeg,selectionTotal,itineraryKey,roundTripBookingQuery,baggageMatches,bestOffer};
 })();
 if(typeof module==='object'&&module.exports)module.exports=PrimeTravelRank;
 else (() => {
@@ -88,14 +100,14 @@ else (() => {
     ur:['منتخب پیشکش پر جائیں','بکنگ لنک','اس انتخاب کے لیے براہ راست لنک نہیں','بکنگ لنک کے بغیر پیشکشیں','حوالہ جاتی قیمتیں دکھائیں','حوالہ جاتی قیمتیں چھپائیں']
   };
   const pending=window.PrimeTravelPending;
-  function appendPending(container,kind,options=[]){
+  function appendPending(container,kind,options=[],settings={}){
     const registry=kind==='hotel'?HOTEL_PROVIDERS:PARTNERS.filter(p=>!['travel_extra','extra'].includes(p.type));
     const known=pending.getPartners(kind), canon=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'').replace(/com$/,'');
     const all=[...registry.map(p=>({...known.find(k=>canon(k.name)===canon(p.name)),name:p.name,registry:p,status:known.find(k=>canon(k.name)===canon(p.name))?.status||(p.commission?.real?'verify':'pending')})),...known.filter(k=>!registry.some(p=>canon(k.name)===canon(p.name)))];
     const list=all.filter(p=>!options.some(o=>canon(o.agent||o.name)===canon(p.name)&&o.action)).sort((a,b)=>Number(Boolean(b.registry?.commission?.real))-Number(Boolean(a.registry?.commission?.real)));
 
     if(!list.length)return;
-    const details=node('details',null,'pt-more-partners');details.append(node('summary',label('مواقع حجز أخرى','More booking sites')+' ('+list.length+')'));container.append(details);
+    const details=node('details',null,'pt-more-partners');if(settings.open)details.open=true;details.append(node('summary',(settings.roundTripSearch?label('البحث عن الذهاب والعودة لدى مواقع الحجز','Search round trip on booking sites'):label('مواقع حجز أخرى','More booking sites'))+' ('+list.length+')'));container.append(details);
     const partnerList=node('div',null,'pt-partner-list');details.append(partnerList);
     for(const p of list){
       const c=node('article',null,'pt-live-card');
@@ -107,8 +119,8 @@ else (() => {
         const parsed=new URL(href); if(parsed.protocol!=='https:'||parsed.username||parsed.password)throw Error();
         a.href=parsed.href;
       }catch{partnerList.append(c);continue;}
-      a.textContent=label('البحث لدى الشريك — تحقق من التفاصيل','Search partner — verify details');a.target='_blank';a.rel='noopener noreferrer';
-      const exact=kind==='flight'&&p.name==='EaseMyTrip'&&container===root?pending.easeTestLink(query):null;
+      a.textContent=settings.roundTripSearch?label('بحث ذهاب وعودة — أعد تأكيد الرحلات','Search round trip — reselect flights'):label('البحث لدى الشريك — تحقق من التفاصيل','Search partner — verify details');a.target='_blank';a.rel='noopener noreferrer';
+      const exact=!settings.roundTripSearch&&kind==='flight'&&p.name==='EaseMyTrip'&&container===root?pending.easeTestLink(query):null;
       if(exact){a.href=exact;a.textContent=label('فتح نتائج الرحلة لدى EaseMyTrip','Open this search on EaseMyTrip');}
       const actions=node('div',null,'pt-partner-actions');actions.append(a);c.append(actions);partnerList.append(c);
     }
@@ -363,6 +375,16 @@ else (() => {
   @media(max-width:760px){.pt-manual-selection{top:0;gap:5px;padding:7px}.pt-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pt-choice-amount{text-align:start}.pt-choice-amount strong{font-size:17px}.pt-choice-leg{padding:5px}.pt-choice-leg b{font-size:11px}.pt-choice-action>.btn{font-size:11px}.pt-choice-joint{font-size:11px}.pt-compare-carrier:has(.pt-leg-check) img{width:27px;height:27px}}
   @media(max-height:650px) and (max-width:760px){.pt-manual-selection{position:static}}
 `;
+  css.textContent += `
+  .pt-booking-nav{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}.pt-booking-nav>.btn{border-color:var(--border);font-size:13px}
+  .pt-unified-summary{display:grid;gap:8px;background:var(--card);border:1px solid var(--gold);border-radius:14px;padding:14px}
+  .pt-unified-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.pt-unified-heading h2{font-size:20px;margin:0}.pt-unified-heading small,.pt-unified-total small{font-size:12px;color:var(--dim)}
+  .pt-unified-legs{display:grid;gap:0}.pt-unified-legs .pt-compare-leg{grid-template-columns:minmax(110px,1fr) minmax(170px,1.5fr) minmax(100px,.6fr)}
+  .pt-unified-total{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card2);border-radius:7px;padding:10px}.pt-unified-total strong{font-size:22px;color:var(--gold-l)}
+  .pt-unified-no-offer{padding:14px;background:var(--card2);border:1px solid var(--border);border-radius:12px;display:grid;gap:8px}.pt-unified-no-offer h3{font-size:15px}.pt-unified-no-offer p{font-size:13px;color:var(--dim)}
+  #resultsPage .pt-stage:empty{display:none}
+  @media(max-width:760px){.pt-unified-legs .pt-compare-leg{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}.pt-unified-summary{padding:8px}.pt-unified-heading h2{font-size:17px}.pt-unified-total strong{font-size:19px}}
+`;
   document.head.append(css);
   const searchBar=node('form',null,'pt-search-bar');searchBar.setAttribute('aria-label','Flight search');
   $('resultsFlightsDisclaimer').before(searchBar);
@@ -388,7 +410,7 @@ else (() => {
   function priceDetail(element,v){element.append(node('small',perPerson(v),'pt-live-note'));}
   function paint(){
     banner.replaceChildren();
-    if(query?.return_date){renderModeTabs();if(bookingMode==='split'){paintSplit();return;}}
+    if(query?.return_date){if(!(bookingMode==='split'&&split?.offers))renderModeTabs();if(bookingMode==='split'){paintSplit();return;}}
     if(query&&!query.return_date){
       const steps=query.return_date?[['outbound',label('الذهاب','Outbound')],['return',label('العودة','Return')],['booking',label('الحجز','Booking')]]:[['one-way',label('الرحلة','Flight')],['booking',label('الحجز','Booking')]];
       const active=stage==='loading'?(first?'booking':outbound?'return':steps[0][0]):stage;
@@ -411,11 +433,12 @@ else (() => {
       combo.append(pairCard(outbound,null,{waiting:stage==='loading',back:true}));
     }
     const stateText=stage==='loading'?w(1):stage==='disabled'?w(3):stage==='error'?(sourceError==='provider_timeout'?label('انتهت مهلة مصدر الأسعار. حاول مرة أخرى.','The fare provider timed out. Try again.'):sourceError==='provider_currency_mismatch'||sourceError==='provider_passengers_mismatch'?label('تعذر تأكيد تطابق السعر مع العملة أو عدد المسافرين.','Could not confirm the requested currency or passenger count.'):label('مصدر الأسعار غير متاح حاليًا. يمكنك البحث لدى شركات الطيران أدناه.','The fare provider is unavailable. Search the airline sites below.')):stage==='quota'?label('خدمة البحث مشغولة مؤقتًا. حاول لاحقًا.','Search is temporarily busy. Please try later.'):null;
-    if(stateText){root.append(node('p',stateText,'pt-live-status'));if(stage!=='loading'){if(outboundData)root.append(btn(label('العودة إلى نتائج الذهاب','Back to outbound choices'),backOutbound));appendPending(root,'flight');}return;}
+    if(stateText){if(first)bookingNav(root,query.return_date?backReturn:backOutbound);root.append(node('p',stateText,'pt-live-status'));if(stage!=='loading'){if(outboundData)root.append(btn(label('العودة إلى نتائج الذهاب','Back to outbound choices'),backOutbound));appendPending(root,'flight');}return;}
     if(!data)return;
     root.append(node('p',label('أسعار من مصدر البحث • ','Search provider prices • ')+new Date(data.retrievedAt).toLocaleString(),'pt-origin-note'));
     if(stage==='booking'){
-      renderBookingOffers(root,[outbound,first],data.options,label('اختر جهة الحجز','Choose where to book'));
+      bookingNav(root,query.return_date?backReturn:backOutbound);
+      renderBookingOffers(root,[outbound,first],data.options,query.return_date?label('اختر جهة حجز الذهاب والعودة معًا','Choose a provider for the round trip'):label('اختر جهة الحجز','Choose where to book'));
       appendPending(root,'flight',data.options);
       root.append(btn(query.return_date?w(12):w(4),backOutbound));
       return;
@@ -447,47 +470,50 @@ else (() => {
     }
     appendPending(root,'flight');
   }
-  function renderBookingOffers(container,legs,options,heading,kind){
+  function renderBookingOffers(container,legs,options,heading){
       const panelWrap=node('section',null,'pt-booking-group');
       const filter=node('select');filter.setAttribute('aria-label',heading+' — '+label('الأمتعة','Baggage'));
       for(const [v,t] of [['all',label('جميع عروض الحجز','All booking offers')],['carry',label('حقيبة مقصورة مجانية مؤكدة','Confirmed free carry-on')],['checked',label('حقيبة مشحونة مجانية مؤكدة','Confirmed free checked bag')],['both',label('مقصورة ومشحونة مشمولتان','Carry-on and checked included')],...[[20,'kg20'],[23,'kg23'],[30,'kg30']].map(([kg,v])=>[v,label('مشحونة مشمولة ≥ '+kg+' كجم','Included checked bag ≥ '+kg+' kg')])]){const o=node('option',t);o.value=v;filter.append(o);}
-      const filterRow=node('label',label('فلترة الأمتعة: ','Filter baggage: '),'pt-booking-bags');filter.value=kind?(split.baggageFilters?.[kind]||'all'):'all';filterRow.append(filter);panelWrap.append(filterRow);container.append(panelWrap);
+      const filterRow=node('label',label('فلترة الأمتعة: ','Filter baggage: '),'pt-booking-bags');filter.value='all';filterRow.append(filter);panelWrap.append(filterRow);container.append(panelWrap);
       const body=node('div');panelWrap.append(body);
       function show(){
       body.replaceChildren();const selected=(options||[]).filter(o=>PrimeTravelRank.baggageMatches(o,filter.value));
       const {carriers,other}=pending.carrierOffers(legs,selected);
+      const mixedRound=!!query.return_date&&legs.filter(Boolean).length===2&&carriers.length>1;
       const {direct,unlinked}=pending.partition(other);
       const panel=node('section',null,'pt-booking-offers');
-      panel.append(node('h3',heading),node('p',label('الأسعار التالية من جهات الحجز للرحلة المختارة؛ قد تختلف عند الانتقال بسبب التوافر أو الأمتعة أو الرسوم.','Quotes below are for the selected itinerary; availability, baggage and fees can change the price at checkout.'),'pt-live-note'));
+      panel.append(node('h3',heading),node('p',query.return_date?label('كل عرض حجز مؤكد أدناه يخص الذهاب والعودة معًا لجميع المسافرين. قد يتغير السعر لدى المزود.','Each confirmed offer below covers both directions for all travelers; the final price may change.'):label('قد يختلف السعر لدى جهة الحجز بسبب التوافر أو الأمتعة أو الرسوم.','Price may change at checkout.'),'pt-live-note'));
       body.append(panel);
       if(filter.value!=='all'&&!selected.length){panel.append(node('p',label('لا توجد عروض ببيانات مؤكدة لهذه الأمتعة. جرّب جميع العروض.','No offers with confirmed baggage for this filter. Try all offers.'),'pt-live-note'));return;}
       const renderOption=(o,isDirect,carrier=false)=>{
         const c=node('article',null,'pt-offer-row'+(carrier?' pt-airline-offer':''));
         const info=node('div',null,'pt-offer-info');
-        info.append(node('b',carrier?displayCarrier(o.agent):o.agent),node('small',carrier?label('شركة الطيران • العرض المختار','Airline • selected offer'):label('موقع حجز','Booking website'),'pt-live-note'));
+        info.append(node('b',carrier?displayCarrier(o.agent):o.agent),node('small',(carrier?label('شركة الطيران','Airline'):label('موقع حجز','Booking website'))+(query.return_date?label(' • ذهاب وعودة',' • Round trip'):''),'pt-live-note'));
         const action=node('div',null,'pt-offer-action');action.append(node('strong',money(o.price),'pt-live-price'),node('small',label('سعر المصدر لـ '+(+query.adults + +query.children + +query.infants)+' مسافر • '+query.currency,'Provider quote for '+(+query.adults + +query.children + +query.infants)+' traveler(s) • '+query.currency),'pt-live-note'));
         priceDetail(action,o.price);
         if(o.baggage?.details?.length){const bag=node('div',null,'pt-bag-info');if(o.baggage.carryIncluded)bag.append(node('span',label('مقصورة مشمولة','Carry-on included'),'pt-bag-pill'));if(o.baggage.checkedIncluded)bag.append(node('span',label('مشحونة مشمولة','Checked included')+(Number.isFinite(o.baggage.checkedKg)?' · '+o.baggage.checkedKg+' kg':''),'pt-bag-pill'));for(const line of o.baggage.details)bag.append(node('div',line));info.append(bag);}
         else info.append(node('small',label('الأمتعة: تحقق لدى جهة الحجز','Baggage: check booking site'),'pt-live-note'));
-        if(isDirect){action.append(btn(label('احجز الآن','Book now'),()=>openAction(o.action)));}
+        if(isDirect){action.append(btn(query.return_date?label('احجز الذهاب والعودة','Book round trip'):label('احجز الآن','Book now'),()=>openAction(o.action)));}
         else info.append(node('small',w(11),'pt-live-note'));
         c.append(info,action);panel.append(c);
       };
+      const airlineLinks=node('details',null,'pt-more-partners');airlineLinks.append(node('summary',label('المواقع الرسمية لشركات الطيران — بحث جديد','Official airline websites — new search')));let fallbackCount=0;
       for(const c of carriers){
         if(filter.value!=='all'&&!c.offers.length)continue;
         if(c.offers.length){c.offers.forEach(o=>renderOption(o,true,true));continue;}
         const row=node('article',null,'pt-offer-row pt-airline-offer'),info=node('div',null,'pt-offer-info'),action=node('div',null,'pt-offer-action');
         info.append(node('b',c.names.map(displayCarrier).join(' / ')),node('small',label('الموقع الرسمي لشركة الطيران','Official airline website'),'pt-live-note'));
         if(c.url){
-          info.append(node('small',label('أعد اختيار الرحلة والتواريخ على موقع الشركة.','Re-enter your itinerary on the airline site.'),'pt-live-note'));
-          const a=node('a',label('زيارة موقع الشركة — بحث جديد','Airline website — new search'),'btn btn-primary');a.href=c.url;a.target='_blank';a.rel='noopener noreferrer';action.append(a);
+          info.append(node('small',mixedRound?label('موقع الشركة الرسمي؛ لا يوجد عرض مؤكد للرحلتين معًا من هذه الشركة.','Official site; no confirmed combined offer from this airline.'):label('أعد اختيار الذهاب والعودة والتواريخ على موقع الشركة.','Re-enter your itinerary and travel dates on the airline site.'),'pt-live-note'));
+          const a=node('a',label('زيارة موقع الشركة — بحث جديد','Airline website — new search'),'btn btn-ghost');a.href=c.url;a.target='_blank';a.rel='noopener noreferrer';action.append(a);
         }else{
           info.append(node('small',label('لم يصلنا رابط رسمي مؤكد لهذه الشركة بعد.','No verified official link for this airline yet.'),'pt-live-note'));
         }
-        row.append(info,action);panel.append(row);
+        row.append(info,action);airlineLinks.append(row);fallbackCount++;
       }
       direct.forEach(o=>renderOption(o,true));
-      if(!direct.length&&!carriers.some(c=>c.offers.length))panel.append(node('p',rw(2),'pt-live-note'));
+      if(fallbackCount){airlineLinks.open=!mixedRound&&!direct.length;panel.append(airlineLinks);}
+      if(!direct.length&&!carriers.some(c=>c.offers.length))panel.append(node('p',query.return_date?label('لا يوجد رابط حجز مؤكد للرحلتين معًا من المصدر حاليًا.','No verified combined booking link from the source currently.'):rw(2),'pt-live-note'));
       if(unlinked.length){
         const details=node('details',null,'pt-more-partners');details.append(node('summary',rw(3)+' ('+unlinked.length+')'));panel.append(details);
         for(const o of unlinked){
@@ -495,7 +521,7 @@ else (() => {
         }
       }
       }
-      filter.onchange=()=>{if(kind){split.baggageFilters[kind]=filter.value;renderSplitOfferTotal();}show();};show();
+      filter.onchange=show;show();
   }
   function renderModeTabs(){
     banner.classList.add('pt-mode-tabs','pt-compare-nav');
@@ -532,6 +558,7 @@ else (() => {
     split.state='ready';setupFlightFilters([...split.out,...split.ret]);paint();if(!sharedPreview)loadSharedPreview();
   }
   function bookShared(pair){
+    if(bookingMode==='split'&&split?.state==='ready'){loadUnifiedBooking(pair);return;}
     cancel();sharedCtrl?.abort();if(sharedPreview?.status==='loading')sharedPreview.status='ready';exactCtrl?.abort();bookingMode='shared';outbound=pair.out;first=chosenReturn=pair.ret;outboundData=sharedPreview?.outbound||null;returnData=pair.data||null;filterData=null;independent=null;request({booking_token:pair.ret.booking_token});
   }
   async function loadSharedPreview(){
@@ -552,75 +579,6 @@ else (() => {
       state.status='ready';
     }catch{if(!valid())return;state.status='error';}
     update();
-  }
-  async function checkExactPair(){
-    if(!split?.selected.out||!split.selected.ret)return;
-    const q=query,out=split.selected.out,ret=split.selected.ret;
-    const ctrl=new AbortController();exactCtrl?.abort();exactCtrl=ctrl;
-    const valid=()=>query===q&&!ctrl.signal.aborted&&split?.selected.out===out&&split?.selected.ret===ret;
-    exactQuote={status:'loading'};paint();
-    try{
-      const j=sharedPreview?.outbound||await loadQuote(q,'outbound',ctrl.signal);if(!valid())return;
-      const matching=j.flights?.filter(f=>legKey(f)===legKey(out))||[];
-      let match=null;
-      for(const f of matching.slice(0,2)){
-        const data=sharedPreview?.returns?.get(f.departure_token)||await loadQuote({...q,departure_token:f.departure_token},'return',ctrl.signal);if(!valid())return;
-        const r=data.flights?.find(x=>legKey(x)===legKey(ret));if(r&&(!match||r.price<match.ret.price))match={out:f,ret:r,data};
-      }
-      exactQuote={status:'done',pair:match};
-    }catch{if(!valid())return;exactQuote={status:'error'};}
-    if(valid())paint();
-  }
-  function renderSharedComparison(container,out,ret){
-    const panel=node('section',null,'pt-shared-compare');
-    panel.append(node('h3',label('مقارنة التذاكر المشتركة','Compare round-trip tickets')));
-    if(out&&ret){
-      const exact=node('div',null,'pt-exact-compare');
-      exact.append(btn(label('قارن الرحلتين المختارتين كتذكرة واحدة','Compare selected flights as one ticket'),checkExactPair));
-      if(exactQuote?.status==='loading')exact.append(node('small',w(1),'pt-live-note'));
-      if(exactQuote?.status==='done'){
-        const p=exactQuote.pair;
-        if(p){const amount=node('div');amount.append(node('b',label('نفس الرحلتين بتذكرة واحدة: ','Same flights on one ticket: ')+money(p.ret.price)));priceDetail(amount,p.ret.price);const diff=out.price+ret.price-p.ret.price;amount.append(node('small',diff>0?label('أقل من التذكرتين بـ ','Less than separate tickets by ')+money(diff):diff<0?label('أعلى من التذكرتين بـ ','More than separate tickets by ')+money(-diff):label('السعر متساوٍ','Same price'),'pt-live-note'));exact.append(amount,btn(label('عرض حجز التذكرة المشتركة','View round-trip booking'),()=>bookShared(p)));}
-        else exact.append(node('small',label('لم يُرجع المصدر تذكرة واحدة لنفس الرحلتين؛ يمكنك حجزهما مستقلتين.','No single ticket returned for these exact flights; you can book separately.'),'pt-live-note'));
-      }else if(exactQuote?.status==='error')exact.append(node('small',label('تعذر إكمال المقارنة، حاول مجددًا.','Comparison unavailable; try again.'),'pt-live-note'));
-      panel.append(exact);
-    }
-    const pairs=sharedPreview?.pairs?.slice().sort((a,b)=>a.ret.price-b.ret.price)||[];
-    if(pairs.length){const details=node('details');details.open=sharedExpanded;details.ontoggle=()=>{sharedExpanded=details.open;};details.append(node('summary',label('أرخص تذكرة مشتركة من العروض التي تم فحصها: ','Lowest checked round-trip quote: ')+money(pairs[0].ret.price)+' · '+label('عرض البدائل','Show alternatives')));const grid=node('div',null,'pt-shared-grid');for(const p of pairs){
-      const card=node('article',null,'pt-shared-card');
-      for(const [title,f] of [[label('الذهاب','Outbound'),p.out],[label('العودة','Return'),p.ret]]){const leg=node('div');leg.append(node('small',title),node('b',displayCarrier(f.segments[0].airline)),node('span',timeText(f.segments[0].depart)+' → '+timeText(f.segments.at(-1).arrive)));card.append(leg);}
-      card.append(node('strong',money(p.ret.price)),node('small',label('إجمالي التذكرة المشتركة','Round-trip total'),'pt-live-note'));priceDetail(card,p.ret.price);card.append(btn(label('عرض الحجز','View booking'),()=>bookShared(p)));grid.append(card);
-    }details.append(grid);panel.append(details);}
-    if(!sharedPreview||sharedPreview.status==='loading')panel.append(node('small',label('جارٍ مقارنة التذاكر المشتركة…','Comparing round-trip tickets…'),'pt-live-note'));
-    else if(!pairs.length)panel.append(node('small',label('لا توجد مقارنة مشتركة مؤكدة حاليًا.','No confirmed round-trip comparison available.'),'pt-live-note'));
-    if(pairs.length)panel.append(node('small',label('عروض مشتركة لرحلات مختلفة تأكدت من المصدر؛ قد تختلف الرحلات عن اختيارك.','Verified round-trip alternatives; itineraries may differ from your selection.'),'pt-live-note'));
-    panel.append(btn(label('جميع خيارات التذكرة المشتركة','All round-trip options'),()=>switchMode('shared')));container.append(panel);
-  }
-  function renderQuickPicks(container,ranked){
-    const entries=[['recommended',label('أفضل قيمة','Best value')],['cheapest',label('الأرخص','Lowest price')],['fastest',label('الأسرع','Fastest')],['mixed',label('أرخص شركتين مختلفتين','Lowest mixed airlines')]].filter(([k])=>ranked[k]);
-    if(!entries.length)return;
-    const section=node('section',null,'pt-quick-picks'),grid=node('div',null,'pt-pick-grid');
-    section.append(node('h3',label('اختيارات جاهزة للذهاب والعودة','Recommended flight combinations')));
-    for(const [key,title] of entries){
-      const p=ranked[key],chosen=split.selected.out===p.out&&split.selected.ret===p.ret;
-      const card=node('article',null,'pt-pick'+(chosen?' selected':''));card.append(node('h4',title));
-      for(const [f,name] of [[p.out,label('الذهاب','Outbound')],[p.ret,label('العودة','Return')]]){
-        const row=node('div',null,'pt-pick-route');row.append(node('b',name+' · '+[...new Set(f.segments.map(x=>displayCarrier(x.airline)))].join(' / ')),node('span',timeText(f.segments[0].depart)+' – '+timeText(f.segments.at(-1).arrive)+' · '+money(f.price)));card.append(row);
-      }
-      card.append(node('strong',money(p.total)),node('small',perPerson(p.total)),node('small',Number.isFinite(p.minutes)?durationText(p.minutes)+' · '+label('مدة السفر للرحلتين','Combined travel time'):label('المدة غير متاحة','Travel duration unavailable')));
-      const select=btn(chosen?label('تم الاختيار ✓','Selected ✓'):label('اختيار الرحلتين','Select both'),()=>{split.selected={out:p.out,ret:p.ret};exactCtrl?.abort();exactQuote=null;paint();});select.setAttribute('aria-pressed',String(chosen));card.append(select);grid.append(card);
-    }
-    section.append(grid,node('small',label('من الأسعار المتاحة بعد الفلاتر • أفضل قيمة: موازنة 65% السعر و35% المدة مقارنة بأقل سعر وأقصر مدة؛ الأمتعة الإضافية غير مشمولة ما لم يذكر المصدر.','From filtered results • Best value weighs price 65% and duration 35% relative to the lowest/shortest; extra bags are not included unless confirmed.'),'pt-live-note'));container.append(section);
-  }
-  function renderSplitOfferTotal(){
-    const panel=root.querySelector('.pt-booking-total');if(!panel)return;panel.replaceChildren();
-    const a=PrimeTravelRank.bestOffer(split.offers.out?.options,split.baggageFilters.out),b=PrimeTravelRank.bestOffer(split.offers.ret?.options,split.baggageFilters.ret);
-    panel.append(node('h3',label('أقل مجموع من عروض الحجز للرحلتين المختارتين','Lowest combined total from offers for selected flights')));
-    if(!a||!b){panel.append(node('small',label('لا يتوفر مجموع مؤكد للاتجاهين وفق الفلاتر الحالية.','No confirmed combined total for both directions with current filters.'),'pt-live-note'));return;}
-    for(const [o,title] of [[a,label('الذهاب','Outbound')],[b,label('العودة','Return')]]){
-      const row=node('div',null,'pt-live-controls');row.append(node('b',title+': '+o.agent+' · '+money(o.price)),btn(label('حجز '+title,'Book '+title),()=>openAction(o.action)));panel.append(row);
-    }
-    panel.append(node('strong',money(a.price+b.price),'pt-live-price'));priceDetail(panel,a.price+b.price);panel.append(node('small',label('حجزان مستقلان؛ المجموع يتبع شروط الأمتعة المختارة ولا يشمل أي رسوم أو إضافات غير محددة.','Separate bookings; total follows selected baggage filters and excludes unspecified fees or extras.'),'pt-live-note'));
   }
   function splitFilter(f){
     const names=f.segments.map(s=>s.airline).filter(Boolean),airlines=checked('.fAirline');
@@ -658,35 +616,21 @@ else (() => {
       const f=selected[kind],leg=node('div',null,'pt-choice-leg'+(f?' chosen':''));
       leg.append(node('small',kind==='out'?label('الذهاب','Outbound'):label('العودة','Return')));
       if(f){
-        leg.append(node('b',selectionName(f)),node('span',timeText(f.segments[0].depart)+' → '+timeText(f.segments.at(-1).arrive)),node('strong',money(f.price)));
+        leg.append(node('b',selectionName(f)),Object.assign(node('span',f.segments[0].from+' '+timeText(f.segments[0].depart)+' → '+f.segments.at(-1).to+' '+timeText(f.segments.at(-1).arrive)),{dir:'ltr'}),node('strong',money(f.price)));
         if(!splitFilter(f))leg.append(node('small',label('خارج الفلاتر الحالية','Outside current filters')));
         const remove=btn(label('إلغاء','Remove'),()=>applyLegSelection(kind,f,false));remove.className='btn btn-ghost pt-choice-remove';remove.setAttribute('aria-label',(kind==='out'?label('إلغاء رحلة الذهاب','Remove outbound'):label('إلغاء رحلة العودة','Remove return')));leg.append(remove);
       }else leg.append(node('span',kind==='out'?label('حدد مربع رحلة الذهاب','Tick an outbound flight'):label('حدد مربع رحلة العودة','Tick a return flight')));
       grid.append(leg);
     }
     const amount=node('div',null,'pt-choice-amount');
-    amount.append(node('small',label('إجمالي جميع المسافرين','Total for all travelers')),node('strong',total===null?'—':money(total)));
+    amount.append(node('small',label('مجموع السعرين المرجعيين','Reference fare total')),node('strong',total===null?'—':money(total)));
     if(total!==null)amount.append(node('small',perPerson(total)));
     grid.append(amount);
     const action=node('div',null,'pt-choice-action');
-    const book=btn(label('مقارنة جهات الحجز للمختارين','Compare selected bookings'),()=>{loadSplitOffers();root.scrollIntoView({block:'start'});});
+    const book=btn(label('متابعة إلى جهات الحجز','Continue to booking providers'),()=>loadUnifiedBooking());
     book.disabled=total===null;action.append(book);
-    action.append(node('small',total===null?label('اختر رحلة في كل اتجاه','Select one flight each way'):label('حجزان مستقلان • قارن الأسعار المحدثة','Two separate bookings • refresh prices')));
+    action.append(node('small',total===null?label('اختر رحلة في كل اتجاه','Select one flight each way'):label('الأسعار مرجعية؛ سنبحث عن حجز الرحلتين معًا','Reference fares; we will check a combined booking')));
     grid.append(action);panel.append(head,grid);
-    // Optionally compare the same flights as a single ticket, never invent a joint quote.
-    if(total!==null){
-      const joint=node('div',null,'pt-choice-joint');
-      const quote=exactQuote?.status==='done'?exactQuote.pair:null;
-      if(quote){
-        joint.append(node('b',label('تذكرة واحدة لنفس الرحلتين: ','Single ticket for same flights: ')+money(quote.ret.price)),btn(label('عرض الحجز المشترك','View joint booking'),()=>bookShared(quote)));
-      }else if(exactQuote?.status==='loading')joint.append(node('small',label('جارٍ مقارنة التذكرة المشتركة…','Checking a single-ticket fare…')));
-      else{
-        if(exactQuote?.status==='done')joint.append(node('small',label('لم تتوفر تذكرة واحدة مؤكدة لنفس الرحلتين.','No confirmed single ticket for these exact flights.')));
-        if(exactQuote?.status==='error')joint.append(node('small',label('تعذر التحقق من التذكرة المشتركة.','Single-ticket check unavailable.')));
-        const exact=btn(label('قارن كتذكرة واحدة','Compare as one ticket'),checkExactPair);exact.className='btn btn-ghost';joint.append(exact);
-      }
-      panel.append(joint);
-    }
   }
   function compactLeg(f,kind,shared=false){
     const row=node('div',null,'pt-compare-leg'),a=f.segments[0],b=f.segments.at(-1);
@@ -704,7 +648,7 @@ else (() => {
     function point(code,at){const x=node('div',null,'pt-compare-point');x.append(node('strong',timeText(at)),node('span',code),node('small',shortDate(at)));return x;}
     const mid=node('div',null,'pt-compare-mid');mid.append(node('span',durationText(f.duration)||'—'),node('div',null,'pt-compare-track'),node('small',f.segments.length===1?label('مباشرة','Nonstop'):f.segments.slice(0,-1).map(t=>t.to).join(' · ')+' / '+(f.segments.length-1)+' '+label('توقف','stop(s)')));
     route.append(point(a.from,a.depart),mid,point(b.to,b.arrive));
-    const fare=node('div',null,'pt-compare-fare');if(shared)fare.append(node('small',label('ضمن سعر التذكرة','Included in ticket')));else fare.append(node('small',label('سعر الاتجاه للجميع','Leg total for all')),node('strong',money(f.price)),node('small',perPerson(f.price)));
+    const fare=node('div',null,'pt-compare-fare');if(shared===true)fare.append(node('small',label('ضمن سعر التذكرة','Included in ticket')));else fare.append(node('small',label('سعر الاتجاه المرجعي','Reference leg fare')),node('strong',money(f.price)),node('small',perPerson(f.price)));
     row.append(carrier,route,fare);return row;
   }
   function renderPairList(container,lists,ranked){
@@ -712,7 +656,7 @@ else (() => {
     const intro=node('div',null,'pt-compare-intro'),stats=node('div');
     stats.append(node('h2',cityName(query.origin)+' ⇄ '+cityName(query.destination)),node('small',lists.out.length+' '+label('رحلة ذهاب','outbound flights')+' · '+lists.ret.length+' '+label('رحلة عودة','return flights')+' · '+pairs.length+' '+label('تركيبة ممكنة','possible combinations')));
     intro.append(stats);container.append(intro);
-    const note=node('div',null,'pt-compare-info');note.append(node('span',label('علّم المربع بجانب رحلة ذهاب ورحلة عودة من أي بطاقة، أو اختر التركيبة الجاهزة.','Tick one outbound and one return from any cards, or select a ready-made pair.')));
+    const note=node('div',null,'pt-compare-info');note.append(node('span',label('اختر الذهاب والعودة من أي بطاقة، ثم تابع إلى جهات الحجز. الأسعار هنا مرجعية حتى التحقق من العرض المشترك.','Select outbound and return from any cards, then continue to booking providers. Prices are reference fares until a combined offer is checked.')));
     const joint=sharedPreview?.pairs?.slice().sort((a,b)=>a.ret.price-b.ret.price)[0];
     if(joint){const j=btn(label('تذكرة واحدة من ','Single ticket from ')+money(joint.ret.price),()=>{splitView='joint';paint();});j.className='btn btn-ghost';note.append(j);}
     container.append(note);
@@ -724,12 +668,12 @@ else (() => {
       const card=node('article',null,'pt-compare-card');card.tabIndex=-1;const body=node('div',null,'pt-compare-body'),head=node('div',null,'pt-compare-card-head');
       const badges=[];
       for(const [k,title] of [['recommended',label('أفضل قيمة','Best value')],['cheapest',label('الأرخص','Cheapest')],['fastest',label('الأسرع','Fastest')]])if(ranked[k]?.out===pair.out&&ranked[k]?.ret===pair.ret)badges.push(title);
-      head.append(node('span',badges.join(' · ')||(pair.mixed?label('شركتان مختلفتان','Mixed airlines'):label('تذكرتان مستقلتان','Separate tickets')),'pt-compare-tag'));
+      head.append(node('span',badges.join(' · ')||(pair.mixed?label('شركتان مختلفتان','Mixed airlines'):label('رحلتان للمقارنة','Flight combination')),'pt-compare-tag'));
       const details=node('details',null,'pt-compare-details');details.append(node('summary',label('تفاصيل الرحلتين','Flight details')));
       for(const [f,k] of [[pair.out,'out'],[pair.ret,'ret']]){const sec=node('div');sec.append(node('b',k==='out'?label('الذهاب','Outbound'):label('العودة','Return')));for(const t of f.segments)sec.append(node('small',[t.airline,t.number,t.from+' → '+t.to,t.depart+' → '+t.arrive].filter(Boolean).join(' · ')));details.append(sec);}
       body.append(head,compactLeg(pair.out,'out'),compactLeg(pair.ret,'ret'),details);
-      const total=node('div',null,'pt-compare-total');total.append(node('small',label('الإجمالي لكل المسافرين','Total for all travelers')),node('strong',money(pair.total)),node('span',perPerson(pair.total)),btn(label('اختيار الرحلتين','Select this pair'),()=>{split.selected={out:pair.out,ret:pair.ret};exactCtrl?.abort();exactQuote=null;refreshSelection();root.querySelector('.pt-manual-selection')?.scrollIntoView({block:'nearest'});}),node('small',label('حجزان مستقلان','Two separate bookings')));
-      const joint=sharedPreview?.pairs?.find(p=>legKey(p.out)===legKey(pair.out)&&legKey(p.ret)===legKey(pair.ret));
+      const total=node('div',null,'pt-compare-total');total.append(node('small',label('مجموع سعري الاتجاهين','Reference fare total')),node('strong',money(pair.total)),node('span',perPerson(pair.total)),btn(label('اختيار الرحلتين','Select this pair'),()=>{split.selected={out:pair.out,ret:pair.ret};exactCtrl?.abort();exactQuote=null;refreshSelection();root.querySelector('.pt-manual-selection')?.scrollIntoView({block:'nearest'});}),node('small',label('السعر مرجعي قبل التحقق من الحجز','Reference price before booking check')));
+      const joint=sharedPreview?.pairs?.find(p=>legKey(pair.out)&&legKey(pair.ret)&&legKey(p.out)===legKey(pair.out)&&legKey(p.ret)===legKey(pair.ret));
       if(joint){const other=btn(label('تذكرة واحدة: ','Single ticket: ')+money(joint.ret.price),()=>bookShared(joint));other.className='btn btn-ghost';total.append(other);}
       card.append(body,total);container.append(card);
     }
@@ -756,29 +700,16 @@ else (() => {
     flightAside.hidden=!ready;flightAside.style.display=ready?'':'none';flightTabs.hidden=!ready;flightTabs.style.display=ready?'':'none';filterToggle.style.display=ready?'':'none';flightAside.parentElement.style.gridTemplateColumns=ready?'':'minmax(0,1fr)';
     $('fSameAirline').closest('label').hidden=true;
     if(!split||split.state==='loading'){root.append(node('p',w(1),'pt-live-status'));return;}
+    if(split.offers){renderUnifiedBooking(root);return;}
     const count=+query.adults + +query.children + +query.infants;
     const summary=node('section',null,'pt-split-summary');
     const out=split.selected.out,ret=split.selected.ret;
     function amount(f,title){const el=node('div');el.append(node('small',title),node('b',f?money(f.price):'—'));if(f)priceDetail(el,f.price);if(f?.segments)el.append(node('small',[...new Set(f.segments.map(s=>displayCarrier(s.airline)))].join(' / ')));return el;}
     summary.append(amount(out,label('الذهاب','Outbound')),amount(ret,label('العودة','Return')),amount(out&&ret?{price:out.price+ret.price}:null,label('الإجمالي • '+count+' مسافر','Total • '+count+' travelers')));
     if(out&&ret){
-      const compare=btn(label('مقارنة الحجز للرحلتين','Compare both bookings'),loadSplitOffers);compare.disabled=!!split.offers;summary.append(compare);
+      const compare=btn(label('متابعة إلى جهات الحجز','Continue to booking providers'),()=>loadUnifiedBooking());summary.append(compare);
     }else summary.append(node('small',label('اختر رحلة من كل قائمة','Choose a flight in each list'),'pt-live-note'));
-    if(split.offers||splitView==='builder')root.append(summary,node('small',label('تذكرتان مستقلتان؛ يلزم حجز كل رحلة على حدة.','Two separate tickets; book each flight separately.'),'pt-live-note'));
-    if(split.offers){
-      if(split.offers.out&&split.offers.ret){root.append(node('section',null,'pt-shared-compare pt-booking-total'));renderSplitOfferTotal();}
-      root.append(btn(label('تغيير الرحلات','Change flights'),()=>{cancel();split.offers=null;paint();root.scrollIntoView({block:'start'});}));
-      const chosen=node('div',null,'pt-split-columns');for(const [kind,f] of [['out',out],['ret',ret]]){const c=node('section',null,'pt-split-column');c.append(node('h3',kind==='out'?label('الذهاب','Outbound'):label('العودة','Return')),legSummary(f,kind));chosen.append(c);}root.append(chosen);
-      for(const kind of ['out','ret']){
-        const title=kind==='out'?label('حجز رحلة الذهاب','Book outbound'):label('حجز رحلة العودة','Book return');
-        const result=split.offers[kind];
-        if(!result){root.append(node('p',title+' — '+w(1),'pt-live-status'));continue;}
-        if(result.error){root.append(node('p',title+' — '+label('تعذر تحديث أسعار جهات الحجز، يمكنك البحث لدى شركة الطيران الرسمية أدناه.','Could not refresh prices; you can search the official airline site below.'),'pt-live-status'));renderBookingOffers(root,[split.selected[kind]],[],title,kind);continue;}
-        renderBookingOffers(root,[split.selected[kind]],result.options,title,kind);
-      }
-      if(split.offers.out&&split.offers.ret)appendPending(root,'flight',[...(split.offers.out.options||[]),...(split.offers.ret.options||[])]);
-      return;
-    }
+    if(splitView==='builder')root.append(summary,node('small',label('مجموع السعرين مرجعي حتى التحقق من عرض حجز الرحلتين معًا.','Reference total until a combined booking offer is checked.'),'pt-live-note'));
     $('priceVal').textContent=label('لكل اتجاه حتى ','Per direction up to ')+money(Number($('priceRange').value));$('durVal').textContent=$('durRange').value+label(' ساعة',' h');
     const lists={out:PrimeTravelRank.order(split.out.filter(splitFilter),sort),ret:PrimeTravelRank.order(split.ret.filter(splitFilter),sort)};
     const ranked=PrimeTravelRank.pairs(lists.out,lists.ret,name=>pending.carrierInfo(name).key);
@@ -786,7 +717,6 @@ else (() => {
     $('pairCount').textContent=String(lists.out.length+lists.ret.length);
     if(splitView==='list'){renderPairList(root,lists,ranked);return;}
     if(splitView==='joint'){renderJointResults(root);return;}
-    renderSharedComparison(root,out,ret);
     const directions=node('div',null,'pt-builder-directions');
     for(const k of ['out','ret']){const b=btn((k==='out'?label('اختيار الذهاب','Choose outbound'):label('اختيار العودة','Choose return'))+' ('+lists[k].length+')',()=>{builderDirection=k;paint();});b.className='btn '+(builderDirection===k?'btn-primary':'btn-ghost');directions.append(b);}
     root.append(directions);
@@ -806,15 +736,79 @@ else (() => {
     }
     root.append(columns);if(Object.keys(split.errors).length)root.append(btn(label('إعادة المحاولة','Try again'),loadSplit));appendPending(root,'flight');
   }
-  async function loadSplitOffers(){
-    if(!split?.selected.out||!split.selected.ret||split.offers)return;
-    exactCtrl?.abort();if(sharedPreview?.status==='loading'){sharedCtrl?.abort();sharedPreview.status='ready';}cancel();const id=generation;abort=new AbortController();const signal=abort.signal;
-    split.offers={};split.baggageFilters={out:'all',ret:'all'};paint();
-    for(const kind of ['out','ret']){
-      try{const j=await loadQuote({...legQuery(kind),booking_token:split.selected[kind].booking_token},'booking',signal);if(id!==generation)return;split.offers[kind]=j;}
-      catch(e){if(id!==generation)return;split.offers[kind]={error:true};}
-      paint();
+  function editCurrentSearch(){
+    window.scrollTo({top:0,behavior:'smooth'});
+    searchBar.querySelector('input')?.focus({preventScroll:true});
+  }
+  function backToSelectedResults(){
+    cancel();if(split)split.offers=null;paint();window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function bookingNav(container,back){
+    const nav=node('div',null,'pt-booking-nav');
+    const prev=btn(label('رجوع إلى نتائج البحث','Back to search results'),back);prev.className='btn btn-ghost';
+    const edit=btn(label('تعديل البحث','Edit search'),editCurrentSearch);edit.className='btn btn-ghost';
+    nav.append(prev,edit);container.append(nav);
+  }
+  async function findExactCombined(q,out,ret,signal){
+    const j=sharedPreview?.outbound||await loadQuote(q,'outbound',signal);
+    const keyOut=legKey(out),keyRet=legKey(ret);if(!keyOut||!keyRet)return null;
+    const matching=j.flights?.filter(f=>legKey(f)===keyOut)||[];
+    let match=null;
+    for(const f of matching.slice(0,2)){
+      const returns=sharedPreview?.returns?.get(f.departure_token)||await loadQuote({...q,departure_token:f.departure_token},'return',signal);
+      const r=returns.flights?.filter(x=>legKey(x)===keyRet).sort((a,b)=>a.price-b.price)[0];
+      if(r&&(!match||r.price<match.ret.price))match={out:f,ret:r,data:returns};
     }
+    return match;
+  }
+  async function loadUnifiedBooking(knownPair=null){
+    if(!split||split.offers)return;
+    const out=knownPair?.out||split.selected.out,ret=knownPair?.ret||split.selected.ret;
+    if(!out||!ret||!query.return_date)return;
+    const requestQuery=query;
+    exactCtrl?.abort();if(sharedPreview?.status==='loading'){sharedCtrl?.abort();sharedPreview.status='ready';}
+    cancel();const id=generation;abort=new AbortController();const signal=abort.signal;
+    const state={status:'loading',out,ret,pair:knownPair,reference:knownPair?null:PrimeTravelRank.selectionTotal({out,ret}),options:[]};
+    split.offers=state;paint();window.scrollTo({top:0,behavior:'smooth'});
+    try{
+      const pair=knownPair||await findExactCombined(requestQuery,out,ret,signal);
+      if(id!==generation||split?.offers!==state)return;
+      state.pair=pair;
+      const bookingQuery=PrimeTravelRank.roundTripBookingQuery(requestQuery,out,ret,pair);
+      if(!bookingQuery){state.status='unavailable';paint();return;}
+      const quotes=await loadQuote(bookingQuery,'booking',signal);
+      if(id!==generation||split?.offers!==state)return;
+      state.options=quotes.options||[];
+      state.status=state.options.some(o=>o.referralStatus==='selected_offer'&&o.action?.kind==='selected_offer_redirect')?'ready':'unavailable';
+    }catch(e){if(id!==generation||split?.offers!==state)return;state.status='error';}
+    paint();
+  }
+  function renderUnifiedBooking(container){
+    const o=split.offers;
+    $('flightGroupLabel').textContent=label('حجز الذهاب والعودة','Book round trip');
+    bookingNav(container,backToSelectedResults);
+    const head=node('section',null,'pt-unified-summary');
+    const header=node('div',null,'pt-unified-heading');header.append(node('h2',label('رحلتك • الذهاب والعودة','Your round trip')),node('small',travelers()+' '+label('مسافر','travelers')+' · '+query.currency));head.append(header);
+    const legs=node('div',null,'pt-unified-legs');legs.append(compactLeg(o.out,'out',o.pair?true:'reference'),compactLeg(o.ret,'ret',o.pair?true:'reference'));head.append(legs);
+    const amount=node('div',null,'pt-unified-total');
+    if(o.pair){amount.append(node('span',label('آخر إجمالي للرحلتين معًا من البحث','Latest combined search quote')),node('strong',money(o.pair.ret.price)));priceDetail(amount,o.pair.ret.price);}
+    else if(o.reference!==null){amount.append(node('span',label('مجموع السعرين المرجعيين — ليس سعر حجز مؤكد','Reference total — not a confirmed combined booking fare')),node('strong',money(o.reference)));priceDetail(amount,o.reference);}
+    head.append(amount);container.append(head);
+    if(o.status==='loading'){container.append(node('p',label('جارٍ التحقق من عروض حجز الرحلتين معًا…','Checking booking offers for both flights together…'),'pt-live-status'));return;}
+    if(o.status==='ready'){
+      renderBookingOffers(container,[o.out,o.ret],o.options,label('اختر جهة حجز الذهاب والعودة معًا','Choose a provider for the round trip'));
+      appendPending(container,'flight',o.options,{roundTripSearch:true});
+    }else{
+      const panel=node('section',null,'pt-unified-no-offer');
+      panel.append(node('h3',label('لا يتوفر عرض حجز مشترك مؤكد لنفس الرحلتين حاليًا','No confirmed combined booking for these exact flights right now')),node('p',o.status==='error'?label('تعذر التحقق من المصدر حاليًا. يمكنك إعادة المحاولة أو البحث لدى أحد المواقع التالية.','The source could not be checked. Retry or search on a booking site below.'):label('لن نقسم الرحلتين إلى حجزين. يمكنك مقارنة تذاكر أخرى مؤكدة أو متابعة البحث عن الذهاب والعودة لدى موقع الحجز.','We will not split your trip into two bookings. Compare other round-trip tickets or search for both directions on a booking site.')));
+      const alt=btn(label('عرض بدائل الذهاب والعودة معًا','View round-trip alternatives'),()=>{cancel();split.offers=null;splitView='joint';paint();window.scrollTo(0,0);});panel.append(alt);
+      if(o.status==='error'){const retry=btn(label('إعادة التحقق','Try again'),()=>{const pair=o.pair;split.offers=null;loadUnifiedBooking(pair);});retry.className='btn btn-ghost';panel.append(retry);}
+      container.append(panel);
+      // Official sites are search-only fallbacks, never a combined reservation claim.
+      renderBookingOffers(container,[o.out,o.ret],o.options,label('مواقع شركات الطيران','Airline websites'));
+      appendPending(container,'flight',o.options,{roundTripSearch:true,open:true});
+    }
+    container.append(node('small',label('تفتح جهة الحجز في علامة تبويب جديدة. يمكنك العودة هنا دون فقدان اختياراتك.','The booking site opens in a new tab; return here without losing your selection.'),'pt-live-note'));
   }
   function checked(selector){return [...document.querySelectorAll(selector+':checked')].map(e=>e.value);}
   function setupFlightFilters(flights){
@@ -872,7 +866,7 @@ else (() => {
     if(returnData){data=returnData;stage='return';paint();}else if(outbound)request({departure_token:outbound.departure_token});
   }
   let independent=null, independentBusy=false;
-  const legKey=f=>f.segments.map(s=>[s.number,s.from,s.to,s.depart,s.arrive].join('|')).join(';');
+  const legKey=PrimeTravelRank.itineraryKey;
   async function checkIndependent(out,ret){
     if(independentBusy||!query||!ret)return;
     const marker=generation, selection=out.departure_token+'|'+ret.booking_token;independentBusy=true;
@@ -942,20 +936,6 @@ else (() => {
     }else{
       const value=ret?ret.price:out.price;
       priceDetail(price,value);price.append(node('strong',money(value)),node('small',round&&!ret?label('ابتداءً من — تذكرة ذهاب وعودة','Round-trip fare from'):label(round?'إجمالي الذهاب والعودة من المصدر':'سعر الذهاب من المصدر',round?'Provider round-trip quote':'Provider one-way quote'),'pt-live-note'),node('small',scope,'pt-live-note'));
-    }
-    if(round&&ret&&!opts.waiting){
-      const selection=out.departure_token+'|'+ret.booking_token;
-      const quote=independent?.selection===selection?independent:null;
-      const compare=btn(label('فحص سعر كل اتجاه منفردًا','Check separate one-way fares'),()=>checkIndependent(out,ret));
-      compare.className='btn btn-ghost';compare.disabled=independentBusy||quote?.status==='done';price.append(compare);
-      if(quote?.status==='loading')price.append(node('small',label('جارٍ فحص السعرين…','Checking both fares…'),'pt-live-note'));
-      if(quote?.status==='done'){
-        const separate=node('div',null,'pt-fare-breakdown');
-        const val=v=>v==null?label('غير متاح','Unavailable'):money(v);
-        separate.append(node('b',label('أسعار تذكرتين مستقلتين (ليست توزيعًا لسعر الذهاب والعودة)','Separate tickets (not a breakdown of the round-trip price)')),node('span',label('الذهاب: ','Outbound: ')+val(quote.outPrice)),node('span',label('العودة: ','Return: ')+val(quote.retPrice)));
-        if(quote.outPrice!=null&&quote.retPrice!=null)separate.append(node('b',label('مجموع التذكرتين المستقلتين: ','Separate-ticket total: ')+money(quote.outPrice+quote.retPrice)));
-        price.append(separate);
-      }
     }
     if(!opts.complete){
       let action;

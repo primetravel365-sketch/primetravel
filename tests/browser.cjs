@@ -9,7 +9,7 @@ const server=http.createServer((req,res)=>{
  const base={source:'Test fixture',currency:'AED',retrievedAt:new Date().toISOString()};
  if(q.has('booking_token')){bookingRequests.push([q.get('origin'),q.get('destination'),q.get('return_date'),q.get('booking_token')]);return res.end(JSON.stringify({...base,stage:'booking',options:[{agent:'Air Arabia',price:1400,baggage:{details:['1 free carry-on'],carryIncluded:true,checkedIncluded:false},referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}},{agent:'Mytrip',price:1410,baggage:{details:['1 free checked bag (23 kg)'],carryIncluded:false,checkedIncluded:true,checkedKg:23},referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}}]}));}
  if(!q.get('return_date')){const out=q.get('origin')==='AUH';return res.end(JSON.stringify({...base,stage:'one-way',flights:[{price:out?650:700,duration:200,booking_token:out?'out-a':'ret-a',segments:[out?{from:'AUH',to:'CAI',depart:'2027-07-04 12:00',arrive:'2027-07-04 14:00',airline:'Air Arabia',number:'G9 1',minutes:210}:{from:'CAI',to:'AUH',depart:'2027-09-01 12:00',arrive:'2027-09-01 16:20',airline:'Air Arabia',number:'G9 2',minutes:200}]},{price:out?750:800,duration:220,booking_token:out?'out-b':'ret-b',segments:[out?{from:'AUH',to:'CAI',depart:'2027-07-04 15:00',arrive:'2027-07-04 17:00',airline:'EgyptAir',number:'MS 1'}:{from:'CAI',to:'AUH',depart:'2027-09-01 17:00',arrive:'2027-09-01 21:00',airline:'EgyptAir',number:'MS 2'}]}]}));}
- if(q.has('departure_token'))return res.end(JSON.stringify({...base,stage:'return',flights:[{price:1400,duration:200,booking_token:'ret',segments:[{from:'CAI',to:'AUH',depart:'2027-09-01 12:00',arrive:'2027-09-01 16:20',airline:'Air Arabia',number:'G9 2',minutes:200}]}]}));
+ if(q.has('departure_token'))return res.end(JSON.stringify({...base,stage:'return',flights:[{price:1400,duration:200,booking_token:'ret',segments:[{from:'CAI',to:'AUH',depart:'2027-09-01 12:00',arrive:'2027-09-01 16:20',airline:'Air Arabia',number:'G9 2',minutes:200}]},{price:1450,duration:220,booking_token:'joint-mixed',segments:[{from:'CAI',to:'AUH',depart:'2027-09-01 17:00',arrive:'2027-09-01 21:00',airline:'EgyptAir',number:'MS 2'}]}]}));
  return res.end(JSON.stringify({...base,stage:'outbound',flights:[{price:1234,duration:210,departure_token:'abc',segments:[{from:'AUH',to:'CAI',depart:'2027-07-04 12:00',arrive:'2027-07-04 14:00',airline:'Air Arabia',number:'G9 1',minutes:210}]}]}));
  }
  const file=path.join(root,req.url==='/'?'index.html':req.url);if(!file.startsWith(root)||!fs.existsSync(file)){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':file.endsWith('.js')?'application/javascript':'text/html; charset=utf-8'});res.end(fs.readFileSync(file));
@@ -35,7 +35,7 @@ const cards=page.locator('.pt-compare-card');
 const outbound=cards.filter({hasText:'العربية للطيران'}).filter({hasText:'G9 1'}).first().getByRole('checkbox',{name:/اختيار الذهاب.*Air Arabia/});
 await outbound.check();
 assert.equal(await page.locator('.pt-choice-leg.chosen').count(),1);
-assert.equal(await page.getByRole('button',{name:'مقارنة جهات الحجز للمختارين'}).isEnabled(),false);
+assert.equal(await page.getByRole('button',{name:'متابعة إلى جهات الحجز'}).isEnabled(),false);
 const retCard=cards.filter({hasText:'MS 1'}).filter({hasText:'MS 2'}).first();
 await retCard.getByRole('checkbox',{name:/اختيار العودة.*EgyptAir/}).check();
 assert.equal(await page.locator('.pt-choice-leg.chosen').count(),2);
@@ -45,23 +45,32 @@ assert.equal(await page.getByRole('checkbox',{name:/اختيار الذهاب.*A
 await page.getByRole('button',{name:'الأرخص',exact:false}).first().click();
 assert.equal(await page.locator('.pt-choice-leg.chosen').count(),2);
 assert.match(await page.locator('.pt-manual-selection').innerText(),/1,450|١٬٤٥٠/);
-await page.getByRole('button',{name:'قارن كتذكرة واحدة'}).click();
-await page.getByText('لم تتوفر تذكرة واحدة مؤكدة لنفس الرحلتين.').waitFor();
-await page.getByRole('button',{name:'مقارنة جهات الحجز للمختارين'}).click();
-await page.getByRole('heading',{name:'حجز رحلة العودة'}).waitFor();await page.getByRole('heading',{name:'أقل مجموع من عروض الحجز للرحلتين المختارتين'}).waitFor();
-assert.deepEqual(bookingRequests.slice(-2),[['AUH','CAI','','out-a'],['CAI','AUH','','ret-b']]);
-assert.equal(await page.locator('.pt-booking-offers').count(),2);
-await page.getByRole('combobox',{name:'حجز رحلة الذهاب — الأمتعة'}).selectOption('kg23');
-assert.match(await page.locator('.pt-booking-total').innerText(),/2,810|٢٬٨١٠/);
-await page.getByRole('combobox',{name:'حجز رحلة العودة — الأمتعة'}).selectOption('kg30');
-assert.match(await page.locator('.pt-booking-total').innerText(),/لا يتوفر مجموع مؤكد/);
-await page.getByRole('combobox',{name:'حجز رحلة العودة — الأمتعة'}).selectOption('all');
-
+await page.getByRole('button',{name:'متابعة إلى جهات الحجز'}).click();
+await page.getByRole('heading',{name:'اختر جهة حجز الذهاب والعودة معًا'}).waitFor();
+assert.deepEqual(bookingRequests,[['AUH','CAI','2027-09-01','joint-mixed']]);
+assert.equal(await page.locator('.pt-booking-offers').count(),1);
+assert.equal(await page.getByRole('button',{name:'احجز الذهاب والعودة'}).count(),2);
+assert.equal(await page.getByRole('heading',{name:'حجز رحلة الذهاب'}).count(),0);
+assert.equal(await page.getByRole('heading',{name:'حجز رحلة العودة'}).count(),0);
+await page.getByRole('combobox',{name:'اختر جهة حجز الذهاب والعودة معًا — الأمتعة'}).selectOption('kg23');
+assert.equal(await page.getByRole('button',{name:'احجز الذهاب والعودة'}).count(),1);
+await page.getByRole('button',{name:'رجوع إلى نتائج البحث'}).click();
+assert.equal(await page.locator('.pt-choice-leg.chosen').count(),2);
+assert.match(await page.locator('.pt-manual-selection').innerText(),/1,450|١٬٤٥٠/);
+// Select an outbound not offered in round-trip inventory; no one-way booking call or fake combined link.
+await page.getByRole('checkbox',{name:/اختيار الذهاب.*EgyptAir/}).first().check();
+await page.getByRole('button',{name:'متابعة إلى جهات الحجز'}).click();
+await page.getByRole('heading',{name:'لا يتوفر عرض حجز مشترك مؤكد لنفس الرحلتين حاليًا'}).waitFor();
+assert.equal(await page.getByRole('button',{name:'احجز الذهاب والعودة'}).count(),0);
+assert.equal(bookingRequests.length,1);
+await page.getByRole('button',{name:'رجوع إلى نتائج البحث'}).click();
+assert.equal(await page.locator('.pt-choice-leg.chosen').count(),2);
 assert.doesNotMatch(await page.locator('#resultsPage').innerText(),/العمولة غير مؤكدة|قيد المتابعة|غير متتبع/);
-await page.getByRole('button',{name:'تذكرة واحدة',exact:true}).click();await page.getByRole('button',{name:'البحث في جميع عروض التذاكر المشتركة'}).click();
+await page.getByRole('button',{name:'تذكرة واحدة',exact:true}).click();
+await page.getByRole('button',{name:'البحث في جميع عروض التذاكر المشتركة'}).click();
 await page.getByRole('button',{name:'عرض رحلات العودة المتاحة'}).first().click();
-await page.locator('.pt-return-option input').waitFor();
-assert.equal(await page.locator('.pt-return-option input').isChecked(),true);
+await page.locator('.pt-return-option input').first().waitFor();
+assert.equal(await page.locator('.pt-return-option input').first().isChecked(),true);
 await page.getByRole('button',{name:'مقارنة جهات الحجز'}).click();
 await page.locator('.pt-airline-offer').getByText('العربية للطيران · Air Arabia',{exact:true}).waitFor();
 assert.match(await page.locator('#customComboSlot .pt-pair-price').innerText(),/آخر إجمالي من البحث/);

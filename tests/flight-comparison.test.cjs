@@ -50,3 +50,17 @@ test('cross-card selection preserves opposite leg, replaces only same direction,
  assert.equal(rank.selectionTotal(selected),null);assert.equal(selected.out,b);
  assert.equal(rank.selectLeg(selected,'unexpected',a,true),selected);
 });
+test('combined checkout requires the exact selected outbound + return and a round-trip booking token',()=>{
+ const leg=(number,from,to,day,token)=>({price:500,booking_token:token,segments:[{number,from,to,depart:day+' 12:00',arrive:day+' 15:00'}]});
+ const out=leg('3L 431','AUH','CAI','2027-07-04','oneway-out');
+ const ret=leg('MS 914','CAI','AUH','2027-09-01','oneway-ret');
+ const q={origin:'AUH',destination:'CAI',departure_date:'2027-07-04',return_date:'2027-09-01',currency:'AED',adults:'2'};
+ const joint={out:{...out,departure_token:'round-out'},ret:{...ret,booking_token:'round-trip'}};
+ assert.deepEqual(rank.roundTripBookingQuery(q,out,ret,joint),{...q,booking_token:'round-trip'});
+ assert.equal(rank.roundTripBookingQuery(q,out,ret,null),null);
+ assert.equal(rank.roundTripBookingQuery(q,out,ret,{...joint,ret:{...ret,segments:[{...ret.segments[0],number:'MS 915'}]}}),null);
+ assert.equal(rank.roundTripBookingQuery({...q,return_date:''},out,ret,joint),null);
+ assert.equal(rank.roundTripBookingQuery({...q,return_date:'2027-09-02'},out,ret,joint),null);
+ assert.equal(rank.roundTripBookingQuery(q,out,ret,{out,ret}),null);
+ assert.equal(rank.roundTripBookingQuery(q,out,ret,{...joint,ret:{...joint.ret,booking_token:''}}),null);
+});
