@@ -1,3 +1,4 @@
+const {searchEnabled,reserveSearch}=require('../lib/production');
 // Preview-only Google Flights via SerpApi. Never returns synthetic fares.
 const AIRPORT = /^[A-Z]{3}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -77,7 +78,7 @@ const handler=async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='GET')return res.status(405).json({error:'method_not_allowed'});
   // The default and production states are intentionally disabled. Use Vercel protected Preview.
-  if(process.env.LIVE_FLIGHTS_ENABLED!=='true'||process.env.VERCEL_ENV!=='preview')return res.status(503).json({error:'preview_disabled'});
+  if(!searchEnabled('LIVE_FLIGHTS_ENABLED'))return res.status(503).json({error:'preview_disabled'});
   const q=validate(req.query||{});
   if(!q)return res.status(400).json({error:'invalid_search'});
   const key=process.env.SERPAPI_KEY;
@@ -86,6 +87,7 @@ const handler=async(req,res)=>{
   const failure=(status,error,stage,upstreamStatus)=>{console.warn('[live-flights]',JSON.stringify({stage,error,...(Number.isInteger(upstreamStatus)?{upstreamStatus}:{})}));return res.status(status).json({error});};
   let phase='quota';
   try {
+    if(!await reserveSearch())return failure(429,'quota_paused',phase);
     const quota=await fetch('https://serpapi.com/account.json?'+new URLSearchParams({api_key:key}),{signal:AbortSignal.timeout(6000)});
     if(!quota.ok)return failure(503,'quota_unavailable',phase,quota.status);
     const a=await quota.json();
