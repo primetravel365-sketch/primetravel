@@ -1595,7 +1595,8 @@ footer{border-top:1px solid var(--border); margin-top:40px; padding:24px 0; text
           <button class="comm-subtab" data-ctab="clicks">🖱 النقرات</button>
           <button class="comm-subtab" data-ctab="bookings">🎫 الحجوزات</button>
           <button class="comm-subtab" data-ctab="commissions">💰 العمولات</button>
-          <button class="comm-subtab" data-ctab="partners">🔗 الشركاء</button>
+          <button class="comm-subtab" data-ctab="approved">الشركاء المقبولون</button>
+          <button class="comm-subtab" data-ctab="partners">جميع الشركاء والمتابعة</button>
         </div>
       </div>
       <div id="commSubContent"></div>
@@ -2953,73 +2954,53 @@ function getHotelOccupancy(){
 }
 function _tripHotelUrl(city, ci, co, hotel, occupancy=getHotelOccupancy()){
   const c = TRIP_CITY_CODES[city];
-  if (!c) return `https://www.trip.com/?Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942`;
+  if (!c) return `https://www.trip.com/`;
   const hasProvince = c.provinceId !== undefined;
   let url = `https://ae.trip.com/hotels/list?flexType=1&fixedDate=0&cityId=${c.cityId}&countryId=${c.countryId}`;
   url += `&cityName=${hasProvince ? encodeURIComponent(city) : ''}&destName=${encodeURIComponent(c.destName || city)}&searchType=CT&optionId=${c.cityId}`;
   if (hasProvince){
     url += `&provinceId=${c.provinceId}&districtId=${c.districtId}&searchWord=${encodeURIComponent(city)}&searchValue=${encodeURIComponent(c.searchValue)}`;
   }
-  url += `&checkin=${ci}&checkout=${co}&crn=${occupancy.rooms}&adult=${occupancy.adults}&listFilters=29~1*29*1~${occupancy.adults}*2&curr=AED&locale=en-AE&old=1&Allianceid=10133460&SID=328745677`;
+  url += `&checkin=${ci}&checkout=${co}&crn=${occupancy.rooms}&adult=${occupancy.adults}&listFilters=29~1*29*1~${occupancy.adults}*2&curr=AED&locale=en-AE&old=1`;
   return url;
 }
 const HOTEL_PROVIDERS = [
   {name:'Booking.com', color:'#003580',
-    // 31 أغسطس 2026: رابط CJ ده Deep Linking:Yes فعليًا (مؤكد من لوحة CJ) — بنلف رابط بحث حقيقي
-    // (بمدينة/تاريخ الزائر) جوه باراميتر ?url= بدل ما نوديه للصفحة الرئيسية العامة بس.
+
+
     urlFn:(city,ci,co,hotel,occupancy=getHotelOccupancy())=>{
-      // Use the property name only for real inventory, never for generated demonstration hotels.
+
       const name = hotel?.real && typeof hotel.name==='string' ? hotel.name.trim() : '';
       const query = name ? (name.toLowerCase().includes(city.toLowerCase()) ? name : name+' '+city) : city;
       const dest = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(query)}&checkin=${ci}&checkout=${co}&group_adults=${occupancy.adults}&no_rooms=${occupancy.rooms}&group_children=0`;
-      return `https://www.dpbolvw.net/click-101862803-17289006?url=${encodeURIComponent(dest)}`;
-    },
-    commission:{real:true, model:'percent', min:0.04, max:0.04, label:'4% من قيمة الإقامة المكتملة (CJ Affiliate)'}},
-  {name:'Agoda', color:'#5392f9', urlFn:(city,ci,co)=>`https://www.agoda.com/search?city=${encodeURIComponent(city)}&checkIn=${ci}&los=1&checkOut=${co}`, commission:{real:false}, followUp:'28 ديسمبر 2026 — Cuelinks رفض طلب Agoda حسب البريد؛ متابعة برنامج Agoda Affiliate الرسمي لتأكيد قبول Metasearch في الخليج.'},
-  {name:'Expedia', color:'#fdc434', urlFn:(city,ci,co)=>`https://www.expedia.com/Hotel-Search?destination=${encodeURIComponent(city)}&startDate=${ci}&endDate=${co}`, commission:{real:false}, followUp:'27 ديسمبر 2026 — Admitad: برنامج الإمارات والسعودية يدعم Deep Link؛ طلب دعم مفتوح لتأكيد أهلية Metasearch. 28 ديسمبر 2026 — Mitgo #25749: الأهلية حسب شروط كل برنامج وقرار المعلن؛ لم يمنح موافقة لبرنامج Expedia AE SA (111492). فحص الحساب: الإمارات والسعودية، Deep Link، فنادق 4.20% وطيران 0.70% من الطلب المؤهل؛ Content site مسموح لكن Comparison Shopping System غير مدرج. طلب موافقة مكتوبة قبل التفعيل؛ مسار Expedia Group بديل.'},
-  {name:'Hotels.com', color:'#d0021b', urlFn:(city,ci,co)=>`https://www.hotels.com/search.do?destination=${encodeURIComponent(city)}&q-check-in=${ci}&q-check-out=${co}`, commission:{real:false}, followUp:'28 ديسمبر 2026 — لم تظهر موافقة في البريد؛ برنامج CJ Hotels.com Rest of EMEA متاح للتقديم؛ يلزم تأكيد أهلية Metasearch وDeep Link.'},
+      return dest;
+    }},
+  {name:'Agoda', color:'#5392f9', urlFn:(city,ci,co)=>`https://www.agoda.com/search?city=${encodeURIComponent(city)}&checkIn=${ci}&los=1&checkOut=${co}`},
+  {name:'Expedia', color:'#fdc434', urlFn:(city,ci,co)=>`https://www.expedia.com/Hotel-Search?destination=${encodeURIComponent(city)}&startDate=${ci}&endDate=${co}`},
+  {name:'Hotels.com', color:'#d0021b', urlFn:(city,ci,co)=>`https://www.hotels.com/search.do?destination=${encodeURIComponent(city)}&q-check-in=${ci}&q-check-out=${co}`},
   {name:'MakeMyTrip', color:'#eb2026',
-    // UAE hotel city/date search for 4 documented cities; attribution awaiting Cuelinks confirmation.
+
     urlFn:(city,ci,co)=>{
       const c = MMT_CITY_CODES[city];
       const dest = c
         ? `https://ae.makemytrip.global/hotels/hotel-listing/?checkin=${_mmtDateFmt(ci)}&checkout=${_mmtDateFmt(co)}&locusId=${c.city}&locusType=city&city=${c.city}&country=${c.country}&searchText=${encodeURIComponent(city)}&roomStayQualifier=2e0e&reference=hotel&type=city&rsc=1e2e0e`
         : 'https://ae.makemytrip.global/hotels/';
-      // Cuelinks Link Kit requires a publisher/channel ID. Restore affiliate wrapping only with an approved generated link.
-      // Generated 2026-12-27, India campaign only (not deployed as booking URL): https://linksredirect.com/?cid=312013&source=linkkit&url=https%3A%2F%2Fwww.makemytrip.com%2Fhotels
+
+
       return dest;
-    },
-    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: الهند فقط، دون Deep Link؛ الحملة الدولية متوقفة. Admitad: حملة APAC لا تشمل الإمارات؛ طلب دعم مفتوح لتأكيد أهلية الإحالات. 28 ديسمبر 2026 — دعم واتساب أكد تصعيد طلب الشراكة لفريق myPartner؛ البوابة المرسلة للهند فقط وتطلب +91 وPAN. بانتظار تواصل فريق الشراكات للإمارات. الرابط الهندي غير مستخدم. Mitgo #25749 (28 ديسمبر): لا تأكيد لحملة إماراتية جديدة.'},
+    }},
   {name:'Trip.com', color:'#2a67f4',
-    // رابط بحث فندق معبّى بالمدينة والتاريخ: دبي، أبوظبي، الشارقة، الرياض، إسطنبول، القاهرة.
-    // Cairo city ID and affiliate URL verified 2026-12-27; preserve the configured Allianceid/SID.
-    urlFn:_tripHotelUrl,
-    commission:{real:true, model:'percent', min:0.044, max:0.07, label:'4.4%–7% (Trip.com Affiliate)'}, followUp:'28 ديسمبر 2026 — Mitgo #25749: شروط المعلن تحدد أهلية Metasearch؛ لا موافقة جديدة لبرنامج Trip.com WW (23733) عبر Admitad؛ فحص الحساب: الإمارات مدعومة، Deep Link، فنادق 5.50% وطيران دولي 1%؛ Content site مسموح لكن Comparison Shopping System غير مدرج. الإحالة الحالية عبر Trip.com Affiliate تبقى كما هي.'},
-  {name:'EaseMyTrip', color:'#2196f3', site:'https://www.easemytrip.ae/hotels/', urlFn:()=> 'https://www.easemytrip.ae/hotels/', quoteUnavailable:true, commission:{real:false}, followUp:'28 ديسمبر 2026 — رابط حجز إماراتي رسمي دون تتبع؛ Cuelinks: الحملات متوقفة وتستهدف الهند. مطلوب اعتماد Metasearch الإمارات للطيران والفنادق، Deep Link ومعرّف تتبع، وتأكيد أهلية الحجز الشخصي قبل احتساب أي عمولة. لم يُعتمد رابط بحث الفندق المعبأ بعد.'},
+
+
+    urlFn:_tripHotelUrl},
+  {name:'EaseMyTrip', color:'#2196f3', site:'https://www.easemytrip.ae/hotels/', urlFn:()=> 'https://www.easemytrip.ae/hotels/', quoteUnavailable:true},
 ];
-/* 12 سبتمبر 2026 (بطلب أحمد): الشركات اللي عندها فعلًا Deep Link حقيقي (رابط بحث معبّى بمسار/تاريخ/
-   مدينة الزائر الفعلي، مش مجرد رابط تتبع ثابت) بتظهر أولًا فى قائمة "احجز الآن" — مرتبة بينها من
-   الأقل سعرًا للأعلى — وبعدين باقي الخيارات (بعمولة حقيقية بدون Deep Link، أو بدون عمولة خالص) تكمل
-   الترتيب من بعدهم زي ما هي. القائمة دي لازم تتحدّث يدويًا كل ما شريك جديد ياخد Deep Link حقيقي فعلي
-   (راجع تعليق كل شريك فى PARTNERS/HOTEL_PROVIDERS لمعرفة مين عنده Deep Link حقيقي دلوقتي). */
-// Prioritize actual supplier links and configured affiliate deep links; pending partners remain visible last.
-function referralPriority(p, city){
-  if(p.isRealAgent) return 0;
-  if(p.commission?.real){
-    const deep = p.name==='Booking.com' || (p.name==='Trip.com' && (!city || !!TRIP_CITY_CODES[city])) || (p.name==='Kiwi.com' && !city && p.site.startsWith('https://c111.travelpayouts.com/click?'));
-    return deep ? 0 : 1;
-  }
-  if(p.isAirlineDirect) return 1;
-  return 2;
-}
+
+function referralPriority(p){return p.isRealAgent?0:p.isAirlineDirect?1:2;}
 function sortWithDeepLinkPriority(list, city){
   return [...list].sort((a,b)=>referralPriority(a,city)-referralPriority(b,city) || (a.price??Infinity)-(b.price??Infinity));
 }
-function referralPendingBadge(p){
-  if(p.isRealAgent || p.isAirlineDirect || p.commission?.real) return '';
-  return `<span class="partner-note" style="color:var(--dim);border-color:var(--border);white-space:normal;">${currentLang==='ar'?'الإحالة قيد المراجعة':'Referral pending'}</span>`;
-}
-
+function referralPendingBadge(){return '';}
 function buildHotelDestSelect(){
   const sel = document.getElementById('hotelDest');
   // إصلاح 27 أغسطس 2026: كان فيه مدينة متختارة افتراضيًا (index 1 = دبي) من غير ما الزائر يختارها
@@ -3764,9 +3745,9 @@ function airlineIata(airlineName){
 // الاستخدام لسنوات، لكن يُنصح باختبارها فعليًا بعد النشر (مفيش وصول شبكة لهذه النطاقات من بيئة التطوير هنا للتأكد).
 function _flightDateParts(iso){ if(!iso) return null; const [y,m,d]=iso.split('-'); return {y,m,d}; }
 const PARTNERS = [
-  {name:'Wingie', logo:'https://logo.clearbit.com/wingie.com', site:'https://www.wingie.com', type:'ota', trust:88, color:'#7c3aed', commission:{real:false}, note:true},
+  {name:'Wingie', logo:'https://logo.clearbit.com/wingie.com', site:'https://www.wingie.com', type:'ota', trust:88, color:'#7c3aed', note:true},
   {name:'MakeMyTrip', logo:'https://logo.clearbit.com/makemytrip.com', site:'https://ae.makemytrip.global/flights/', type:'ota', trust:93, color:'#eb2026',
-    // UAE search URL observed on the actual MakeMyTrip site, both one-way and return.
+
     urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       const fallback='https://ae.makemytrip.global/flights/';
       const date=iso=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||'')) return ''; const [y,m,d]=iso.split('-'); return d+'/'+m+'/'+y;};
@@ -3775,71 +3756,61 @@ const PARTNERS = [
       if(!/^[A-Z]{3}$/.test(from)||!/^[A-Z]{3}$/.test(to)||!d||(ret&&!r)) return fallback;
       const itinerary=from+'-'+to+'-'+d+(r?'_'+to+'-'+from+'-'+r:'');
       return 'https://ae.makemytrip.global/flight/search?tripType='+(r?'R':'O')+'&itinerary='+itinerary+'&paxType=A-'+pax.adults+'_C-'+pax.children+'_I-'+pax.infants+'&cabinClass=E'+(r?'&forwardFlowRequired=true&mpo=&semType=':'')+'&intl=true&lang=eng';
-    },
-    commission:{real:false}, followUp:'27 ديسمبر 2026 — Cuelinks: حملة الطيران 93 متوقفة؛ بديل CPC لبلجيكا فقط. لا توجد حملة طيران مناسبة في Admitad؛ 28 ديسمبر 2026 — دعم واتساب أكد تصعيد الطلب لفريق myPartner؛ البوابة المرسلة للهند فقط وتطلب +91 وPAN. بانتظار تواصل الفريق المختص بالإمارات. رابط البحث المباشر متاح دون عمولة حالياً. Mitgo #25749 (28 ديسمبر): لا تأكيد لحملة طيران إماراتية.'},
-  {name:'Trip.com', logo:'https://logo.clearbit.com/trip.com', site:'https://www.trip.com/?Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942', type:'ota', trust:95, color:'#2a67f4',
-    // 12 سبتمبر 2026: رابط بحث طيران حقيقي (اتأكد من بحث وهمي فعلي بعته أحمد) — بيستخدم أكواد IATA
-    // عادية زي ما هي عندنا بالفعل، بدون أي خريطة مدن مطلوبة. نفس معرّفات تتبع العمولة الأصلية
-    // (Allianceid/SID/trip_sub1/trip_sub3) مضافة على نفس الرابط عشان العمولة تفضل متتبَّعة.
+    }},
+  {name:'Trip.com', logo:'https://logo.clearbit.com/trip.com', site:'https://www.trip.com/', type:'ota', trust:95, color:'#2a67f4',
+
+
+
     urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       const triptype = ret ? 'rt' : 'ow';
       const retParam = ret ? `&rdate=${ret}` : '';
-      return `https://ae.trip.com/flights/showfarefirst?dcity=${fromIata.toLowerCase()}&acity=${toIata.toLowerCase()}&ddate=${dep}${retParam}&triptype=${triptype}&class=y&lowpricesource=searchform&quantity=${pax.adults}&searchboxarg=t&nonstoponly=off&locale=en-AE&curr=AED&Allianceid=10133460&SID=328745677&trip_sub1=&trip_sub3=D19301942`;
-    },
-    commission:{real:true, model:'percent', min:0.005, max:0.03, label:'0.5%–3% طيران (Trip.com Affiliate)'}, followUp:'28 ديسمبر 2026 — Mitgo #25749: لا موافقة جديدة لبرنامج Trip.com WW (23733) عبر Admitad؛ فحص الحساب: الإمارات مدعومة، Deep Link، فنادق 5.50% وطيران دولي 1%؛ Content site مسموح لكن Comparison Shopping System غير مدرج. الإحالة الحالية عبر Trip.com Affiliate تبقى كما هي.'},
-  {name:'Turna.com', logo:'https://logo.clearbit.com/turna.com', site:'https://www.turna.com', type:'ota', trust:85, color:'#f2994a', commission:{real:false}},
-  {name:'Flight Network', logo:'https://logo.clearbit.com/flightnetwork.com', site:'https://www.flightnetwork.com', type:'ota', trust:87, color:'#0aa1a3', commission:{real:false}, followUp:'ETG: طلب قيد المتابعة؛ المسؤول متاح مجدداً في 4 يناير 2027. Admitad: رد Mitgo #25749 بتاريخ 28 ديسمبر 2026 عام؛ الأهلية وفق شروط المعلن، دون موافقة Flight Network.'},
-  {name:'MyTrip', logo:'https://logo.clearbit.com/mytrip.com', site:'https://www.mytrip.com', type:'ota', trust:86, color:'#2ecc71', commission:{real:false}, followUp:'ETG: طلب قيد المتابعة؛ المسؤول متاح مجدداً في 4 يناير 2027. بانتظار الموافقة والرابط الرسمي.'},
-  {name:'Booking.com', logo:'https://logo.clearbit.com/booking.com', site:'https://www.kqzyfj.com/click-101862803-17289007', type:'ota', trust:98, color:'#003580',
-    // 31 أغسطس 2026: نفس فكرة الفنادق فوق — رابط CJ ده Deep Linking:Yes، فبنلف رابط بحث طيران حقيقي
-    // (من/إلى/تاريخ الزائر الفعلي) جوه ?url= بدل التوجيه لصفحة booking.com/flights العامة بس.
+      return `https://ae.trip.com/flights/showfarefirst?dcity=${fromIata.toLowerCase()}&acity=${toIata.toLowerCase()}&ddate=${dep}${retParam}&triptype=${triptype}&class=y&lowpricesource=searchform&quantity=${pax.adults}&searchboxarg=t&nonstoponly=off&locale=en-AE&curr=AED`;
+    }},
+  {name:'Turna.com', logo:'https://logo.clearbit.com/turna.com', site:'https://www.turna.com', type:'ota', trust:85, color:'#f2994a'},
+  {name:'Flight Network', logo:'https://logo.clearbit.com/flightnetwork.com', site:'https://www.flightnetwork.com', type:'ota', trust:87, color:'#0aa1a3'},
+  {name:'MyTrip', logo:'https://logo.clearbit.com/mytrip.com', site:'https://www.mytrip.com', type:'ota', trust:86, color:'#2ecc71'},
+  {name:'Booking.com', logo:'https://logo.clearbit.com/booking.com', site:'https://www.booking.com/flights/', type:'ota', trust:98, color:'#003580',
+
+
     urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       const p = ret ? `&type=ROUNDTRIP&return=${ret}` : `&type=ONEWAY`;
       const dest = `https://www.booking.com/flights/index.html?from=${fromIata}.AIRPORT&to=${toIata}.AIRPORT&depart=${dep}${p}&adults=${pax.adults}&cabinClass=ECONOMY`;
-      return `https://www.kqzyfj.com/click-101862803-17289007?url=${encodeURIComponent(dest)}`;
-    },
-    commission:{real:true, model:'flat', amount:2, currency:'USD', label:'من $2 لكل حجز طيران مكتمل (CJ Affiliate)'}},
-  {name:'Air India', logo:'https://logo.clearbit.com/airindia.com', site:'https://www.anrdoezrs.net/click-101862803-17098912', type:'ota', trust:90, color:'#d1032a', commission:{real:true, model:'percent', min:0.0075, max:0.0075, label:'0.75% من السعر الأساسي للرحلة الدولية (CJ Affiliate)؛ تقدير فقط'}, followUp:'27 ديسمبر 2026 — تمت مراسلة مدير البرنامج وفريق Air India للحصول على رابط نتائج البحث الرسمي، وتأكيد أهلية الخليج وعمولة الرحلات الداخلية. الحساب التقديري الحالي ليس عمولة مؤكدة.'},
-  {name:'Kiwi.com', logo:'https://logo.clearbit.com/kiwi.com', site:'https://kiwi.tpm.lv/vEmIrA1K', type:'ota', trust:90, color:'#e5384d',
-    // Official Travelpayouts Kiwi manual deep link; Links API does not support Kiwi.
+      return dest;
+    }},
+  {name:'Air India', logo:'https://logo.clearbit.com/airindia.com', site:'https://www.airindia.com/', type:'ota', trust:90, color:'#d1032a'},
+  {name:'Kiwi.com', logo:'https://logo.clearbit.com/kiwi.com', site:'https://www.kiwi.com/', type:'ota', trust:90, color:'#e5384d',
+
     urlFn:(from,to,dep,ret)=>{
       if (!/^[A-Z]{3}$/.test(from) || !/^[A-Z]{3}$/.test(to) || !/^\d{4}-\d{2}-\d{2}$/.test(dep) || (ret && !/^\d{4}-\d{2}-\d{2}$/.test(ret))) return null;
       const dest = `https://www.kiwi.com/deep?from=${from}&to=${to}&departure=${dep}${ret ? '&return='+ret : ''}`;
-      return 'https://c111.travelpayouts.com/click?shmarker=759759.primetravel365&promo_id=3791&source_type=customlink&type=click&custom_url='+encodeURIComponent(dest);
-    },
-    commission:{real:true, model:'percent', min:0.03, max:0.03, label:'3% من قيمة التذكرة (Travelpayouts)'}, followUp:'28 ديسمبر 2026 — رد Mitgo #25749 لم يؤكد أهلية Kiwi.com عبر Admitad؛ لا تغيير في إحالة Travelpayouts الحالية.'},
-  // Keep paused partners as non-affiliate booking options, per owner instruction.
+      return dest;
+    }},
+
   {name:'Almosafer', logo:'https://logo.clearbit.com/almosafer.com', site:'https://ae.almosafer.com/en/flights', type:'ota', trust:88, color:'#00a19a',
-    // 12 سبتمبر 2026: رابط بحث حقيقي (اتأكد الشكل من رابط بحث وهمي بعته أحمد فعليًا) — بمسار وتاريخ
-    // الزائر الفعلي، لكن بدون عمولة لحد ما يتم التسجيل والموافقة فى DCM Network (Almosafer).
-    // لما توافق DCM Network، هنلف نفس الرابط ده جوه رابط التتبع بتاعهم زي باقي الشركاء.
+
+
+
     urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       return ret
         ? `https://ae.almosafer.com/en/flights/${fromIata}-${toIata}/${dep}/${ret}/Economy/1Adult`
         : `https://ae.almosafer.com/en/flights/${fromIata}-${toIata}/${dep}/Economy/1Adult`;
-    },
-    commission:{real:false}, followUp:'DCM Network: الحملة متوقفة؛ متابعة إعادة التفعيل'},
+    }},
 
-  {name:'Skyscanner', logo:'https://logo.clearbit.com/skyscanner.net', site:'https://www.skyscanner.net', type:'meta', trust:96, color:'#0764d4', commission:{real:false},
+  {name:'Skyscanner', logo:'https://logo.clearbit.com/skyscanner.net', site:'https://www.skyscanner.net', type:'meta', trust:96, color:'#0764d4',
     urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       const d = _flightDateParts(dep), r = _flightDateParts(ret);
       const dStr = d ? d.y.slice(2)+d.m+d.d : '';
       const rStr = r ? r.y.slice(2)+r.m+r.d+'/' : '';
       return `https://www.skyscanner.net/transport/flights/${fromIata.toLowerCase()}/${toIata.toLowerCase()}/${dStr}/${rStr}`;
     }},
-  {name:'Wego', logo:'https://logo.clearbit.com/wego.com', site:'https://www.wego.com', type:'meta', trust:92, color:'#44b50c', commission:{real:false}},
-  {name:'Aviasales', logo:'https://logo.clearbit.com/aviasales.com', site:'https://aviasales.tpm.lv/Sbbqh9Uk', type:'ota', trust:91, color:'#ff6b35', commission:{real:true, model:'percent', min:0.011, max:0.013, label:'1.1%–1.3% من قيمة التذكرة (Travelpayouts)'}},
-  /* ============================================================
-     أُضيفت 26 أغسطس 2026 — 3 برامج كانت أصلاً مقبولة وجاهزة على حساب Travelpayouts (نفس حساب
-     Kiwi.com/Aviasales) لكن غير مستخدمة في الموقع. type:'travel_extra' مقصودة: هذه خدمات مختلفة
-     تمامًا عن مكاتب حجز الطيران (تعويض تأخير/إلغاء رحلات، وأنشطة/تجارب سياحية) — لذلك مُستبعدة
-     عمدًا من قائمة "احجز الآن" الخاصة بمقارنة أسعار التذاكر (راجع الفلتر في renderPriceOptionsList)
-     وتظهر بدلاً من ذلك كبانر ترويجي منفصل أسفل نتائج بحث الطيران (renderFlightExtrasPromo). */
-  {name:'AirHelp', logo:'https://logo.clearbit.com/airhelp.com', site:'https://airhelp.tpm.lv/6VRTqRcp', type:'travel_extra', trust:89, color:'#6c5ce7', commission:{real:true, model:'percent', min:0.15, max:0.166, label:'15%–16.6% (Travelpayouts) — على أتعاب نجاح AirHelp، وليس على سعر التذكرة'}},
-  {name:'Compensair', logo:'https://logo.clearbit.com/compensair.com', site:'https://compensair.tpm.lv/XcIcVn2N', type:'travel_extra', trust:87, color:'#00b894', commission:{real:true, model:'flat', amount:34, currency:'AED', label:'ثابت €5–12 لكل مطالبة تعويض ناجحة (Travelpayouts) ≈ 34 د.إ (سعر صرف تقريبي وقت الإضافة)'}},
-  {name:'KKday', logo:'https://logo.clearbit.com/kkday.com', site:'https://kkday.tpm.lv/oh4oYOwY', type:'travel_extra', trust:90, color:'#00b1c7', commission:{real:true, model:'percent', min:0.01, max:0.05, label:'1%–5% من قيمة حجز النشاط/التجربة (Travelpayouts)'}},
+  {name:'Wego', logo:'https://logo.clearbit.com/wego.com', site:'https://www.wego.com', type:'meta', trust:92, color:'#44b50c'},
+  {name:'Aviasales', logo:'https://logo.clearbit.com/aviasales.com', site:'https://www.aviasales.com/', type:'ota', trust:91, color:'#ff6b35'},
+  
+  {name:'AirHelp', logo:'https://logo.clearbit.com/airhelp.com', site:'https://www.airhelp.com/', type:'travel_extra', trust:89, color:'#6c5ce7'},
+  {name:'Compensair', logo:'https://logo.clearbit.com/compensair.com', site:'https://www.compensair.com/', type:'travel_extra', trust:87, color:'#00b894'},
+  {name:'KKday', logo:'https://logo.clearbit.com/kkday.com', site:'https://www.kkday.com/', type:'travel_extra', trust:90, color:'#00b1c7'},
   {name:'EaseMyTrip', logo:null, site:'https://www.easemytrip.ae/flights/', type:'ota', trust:null, color:'#2196f3', quoteUnavailable:true,
-    // Round-trip AUH/CAI search format observed with live AED results; fallback on other routes until verified.
+
     urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       const fallback='https://www.easemytrip.ae/flights/';
       const places={AUH:'AUH-Abu Dhabi-United Arab Emirates',CAI:'CAI-Cairo-Egypt'};
@@ -3850,18 +3821,10 @@ const PARTNERS = [
       const px=[pax.adults,pax.children,pax.infants].map(Number);
       if(px.some(n=>!Number.isInteger(n)||n<0||n>9)||px[0]<1||px[0]+px[1]+px[2]>9||px[2]>px[0]) return fallback;
       return 'https://www.easemytrip.ae/flight-search/listing?srch='+encodeURIComponent(from+'|'+to+'|'+d+'-'+r)+'&px='+px.join('-')+'&cbn=0&ar=undefined&isow=false&lang=en-us&CouponCode=&isFml=false&IsDoubleSeat=false&CCODE=IN&curr=INR&apptype=B2C';
-    },
-    commission:{real:false}, followUp:'28 ديسمبر 2026 — رابط حجز إماراتي رسمي دون تتبع؛ Cuelinks: الحملات متوقفة وتستهدف الهند. مطلوب اعتماد Metasearch الإمارات للطيران والفنادق، Deep Link ومعرّف تتبع، وتأكيد أهلية الحجز الشخصي قبل احتساب أي عمولة.'},
+    }},
 ];
 
-/* ============================================================
-   تحديث 19 أغسطس 2026 — توكن Travelpayouts كان لحد دلوقتي مكتوب مباشرة في الكود (View Source
-   يكشفه لأي زائر). اتنقل لوسيط سيرفر api/tp-price.js بنفس نمط Duffel بالظبط — التوكن نفسه بقى
-   Environment Variable في Vercel باسم TP_TOKEN، مش موجود هنا خالص.
-   ⚠️ التوكن القديم اتكشف فعلاً وقت ما كان في الكود — لازم تعمل له Revoke/Update من لوحة
-   Travelpayouts (Profile → API token → Update token) عشان تلغي القديم وتاخد واحد جديد، وتحطه
-   في Vercel كـTP_TOKEN بدل ما تحطه في الكود.
-   ============================================================ */
+
 async function fetchLiveFlightPrice(originIata, destIata, depDateISO){
   if (!originIata || !destIata || !depDateISO) return null;
   try{
@@ -3975,7 +3938,7 @@ const AIRLINE_URL_FNS = {
 const AIRLINE_DIRECT_PARTNERS = AIRLINES.map(a=>({
   name: a+' — حجز مباشر', airlineName:a, logo:null, site: AIRLINE_SITES[a] || '#',
   urlFn: AIRLINE_URL_FNS[a],
-  type:'airline_direct', trust:99, color:(AIRLINE_COLORS[a] && AIRLINE_COLORS[a]!=='#ffffff') ? AIRLINE_COLORS[a] : 'var(--blue)', commission:{real:false},
+  type:'airline_direct', trust:99, color:(AIRLINE_COLORS[a] && AIRLINE_COLORS[a]!=='#ffffff') ? AIRLINE_COLORS[a] : 'var(--blue)',
 }));
 function findCommissionSource(partnerName, source){
   if(source==='agent') return null;
@@ -4578,7 +4541,7 @@ function renderPriceOptionsList(basePrice, fOut, fIn, fromAp, toAp, depVal, retV
   const realAgentOptions = (!realInfo || realInfo.source !== 'flightapi') ? [] : (!fIn
     ? (Array.isArray(fOut.bookingOptions) ? fOut.bookingOptions.map(bo => ({
         name: bo.agent, logo: null, site: bo.url, color: 'var(--blue)',
-        price: Math.round(bo.price), isRealAgent: true, commission: { real: false },
+        price: Math.round(bo.price), isRealAgent: true,
       })) : [])
     : (() => {
         if (!Array.isArray(fOut.bookingOptions) || !Array.isArray(fIn.bookingOptions)) return [];
@@ -4588,7 +4551,7 @@ function renderPriceOptionsList(basePrice, fOut, fIn, fromAp, toAp, depVal, retV
           const inBo = inByAgent[bo.agent];
           return {
             name: bo.agent, logo: null, site: bo.url, secondarySite: inBo.url, color: 'var(--blue)',
-            price: Math.round(bo.price + inBo.price), isRealAgent: true, isRoundTripReal: true, commission: { real: false },
+            price: Math.round(bo.price + inBo.price), isRealAgent: true, isRoundTripReal: true,
           };
         });
       })());
@@ -5216,25 +5179,18 @@ let userStats = null; // {total, dau, mau} — loaded live from the "profiles" t
 // بيانات حقيقية — تُجلب الآن عبر admin-data (Edge Function) بدل القراءة المباشرة من الجداول،
 // لأن rls_lockdown.sql يمنع مفتاح anon من قراءتها مباشرة أصلًا. تُستدعى بعد نجاح كلمة مرور
 // قسم "العمولات والنقرات" تحديدًا (commissionsToken مطلوب).
+let affiliateReport=null, affiliateReportState='unavailable';
 async function loadTrackingFromSupabase(){
-  if(!sessionToken || !commissionsToken){
-    trackingClicks = []; trackingCommissions = [];
-    return;
-  }
-  try{
-    const rClicks = await callEdgeFunction('admin-data', { table:'tracking_clicks', token: sessionToken, commissionsToken, limit:500 });
-    if(!rClicks.ok) throw new Error(rClicks.error);
-    trackingClicks = (rClicks.data||[]).map(c=>({ id:c.id, partner:c.partner_name, price:c.price, currency:c.currency, time:c.created_at, status:c.status }));
-
-    const rComms = await callEdgeFunction('admin-data', { table:'commissions', token: sessionToken, commissionsToken, limit:500 });
-    if(!rComms.ok) throw new Error(rComms.error);
-    trackingCommissions = (rComms.data||[]).map(c=>({ id:c.id, clickId:c.click_id, partner:c.partner_name, amount:Number(c.amount), status:c.status, time:c.created_at }));
-  }catch(e){
-    console.error('Could not load real tracking data via admin-data (showing 0 until connection works):', e);
-    trackingClicks = []; trackingCommissions = [];
-  }
+ affiliateReport=null; affiliateReportState='loading'; trackingClicks=[]; trackingCommissions=[];
+ if(!sessionToken||!commissionsToken){affiliateReportState='unavailable';return;}
+ const token=commissionsToken;
+ try{
+   const r=await callEdgeFunction('admin-data',{table:'affiliate_report',token:sessionToken,commissionsToken:token});
+   if(!r.ok)throw Error('Report unavailable');
+   if(token!==commissionsToken)return;
+   affiliateReport=window.PTAdminLedger.report(r.data);affiliateReportState='ready';
+ }catch(e){if(token===commissionsToken)affiliateReportState='unavailable';}
 }
-
 // عدد الحسابات المسجّلة + المستخدمون النشطون يوميًا/شهريًا — تُقرأ من جدول "profiles" (وليس auth.users
 // مباشرة، فمفتاح anon لا يستطيع قراءة auth.users أصلًا لأسباب أمنية). هذا الجدول يُنشأ مرة واحدة عبر
 // SQL Editor (راجع سكربت "profiles_and_activity.sql" المرفق)، ويتحدّث تلقائيًا عند كل تسجيل حساب
@@ -5258,49 +5214,12 @@ async function loadUserStatsFromSupabase(){
 }
 
 
-function trackClick(partnerName, price, source, estimateBase=price){
-  const id = 'CLK-'+Date.now()+'-'+Math.floor(Math.random()*1000);
-  trackingClicks.push({id, partner:partnerName, price, currency:'AED', time:new Date().toISOString(), status:'clicked'});
-
-  // العمولة تُحتسب فقط للشركات المربوطة فعليًا برابط تتبع حقيقي (commission.real === true)،
-  // وباستخدام النسبة الرسمية المعلنة من كل برنامج (منتصف النطاق) — راجع تعليق PARTNERS أعلاه.
-  // للشركات غير المربوطة بعد، لا يُضاف أي سطر عمولة إطلاقًا (لا صفر وهمي، ولا تقدير) —
-  // فقط النقرة نفسها تُسجَّل، لأنها الشيء الحقيقي الوحيد المتاح حاليًا.
-  const partner = findCommissionSource(partnerName, source);
-  let clickEstimate = null;
-  if(partner?.commission?.real && Number.isFinite(estimateBase) && estimateBase > 0 && partnerName !== 'Air India'){
-    let commAmt = 0;
-    if(partner.commission.model === 'percent'){
-      const midPct = (partner.commission.min + partner.commission.max) / 2;
-      commAmt = Math.round(estimateBase * midPct * 100) / 100;
-    } else if(partner.commission.model === 'flat'){
-      commAmt = Math.round(partner.commission.amount / (RATES[partner.commission.currency || 'AED'] || 1) * 100) / 100;
-    }
-    clickEstimate = commAmt;
-    trackingCommissions.push({id:'COM-'+id, clickId:id, partner:partnerName, amount:commAmt, status:'pending', time:new Date().toISOString(), estimated:true});
-  }
-
-  if(document.getElementById('adminApp').classList.contains('open')) renderAdminAll();
-
-  // write the real click to Supabase in the background — UI already updated above, doesn't wait on this
-  (async ()=>{
-    try{
-      const { data: clickRow, error: clickErr } = await sb.from('tracking_clicks')
-        .insert({ partner_name: partnerName, price, currency: 'AED', status: 'clicked' })
-        .select().single();
-      if(clickErr) throw clickErr;
-      if(clickEstimate !== null){
-        const {error: commissionErr} = await sb.from('commissions').insert({
-          click_id: clickRow.id, partner_name: partnerName, amount: clickEstimate, status: 'pending'
-        });
-        if(commissionErr) throw commissionErr;
-      }
-    }catch(e){
-      console.error('Supabase tracking write failed (UI still updated locally):', e);
-    }
-  })();
+function trackClick(partnerName,price,source){
+ // Preview disabled: no traffic from tests may enter production.
+ if(!sb||!partnerName)return;
+ // A click is not a confirmed booking; no monetary estimate, no local increment.
+ void sb.from('tracking_clicks').insert({partner_name:partnerName,price:Number.isFinite(price)?price:0,currency:'AED',status:'clicked'}).then(({error})=>{if(error)console.warn('Click not recorded');});
 }
-
 let teamData = [
   {name:'سارة أحمد', email:'sara@primetravel.com', role:'super_admin', roleLabel:'مدير عام', totp:true, last:'اليوم 09:20'},
   {name:'عمر خالد', email:'omar@primetravel.com', role:'content_editor', roleLabel:'محرر محتوى', totp:true, last:'أمس 17:05'},
@@ -5982,7 +5901,8 @@ document.getElementById('btnLogout').onclick = ()=>{
   commissionsUnlockedThisSession = false;
   window.PrimeTravelAffiliateReview?.clear();
   sessionToken = null; commissionsToken = null;
-  trackingClicks = []; trackingCommissions = [];
+  trackingClicks = []; trackingCommissions = []; affiliateReport=null; affiliateReportState='unavailable'; userStats=null;
+  document.getElementById('commSubContent').replaceChildren();
   document.getElementById('shell').classList.remove('open');
   document.getElementById('screenLogin').style.display = 'flex';
   document.querySelectorAll('.totpDigit').forEach(i=>i.value='');
@@ -6014,198 +5934,30 @@ function renderCommSubtab(tab){
   else if(tab==='clicks') el.innerHTML = commClicksHTML();
   else if(tab==='bookings') el.innerHTML = commBookingsHTML();
   else if(tab==='commissions') el.innerHTML = commCommissionsHTML();
-  else if(tab==='partners') el.innerHTML = commPartnersHTML();
+  else if(tab==='partners'||tab==='approved') el.innerHTML = commPartnersHTML(tab==='approved');
 }
 // "API_MONTHLY_COST" هو المبلغ الذي تكتبه أنت يدويًا (مثلاً 9 أو 20 دولارًا لاشتراك Flightradar24/
 // FlightAware) لمقارنته تلقائيًا بعمولات الحجوزات الفعلية — يُحفظ في المتصفح فقط (localStorage)،
 // وليس رقمًا حقيقيًا يجلبه النظام من أي API فوترة.
-function commUsageHTML(){
-  const totalComm = trackingCommissions.filter(c=>c.status==='pending').reduce((a,b)=>a+b.amount,0);
-  const confirmedComm = trackingCommissions.filter(c=>c.status==='confirmed').reduce((a,b)=>a+b.amount,0);
-  const bookings = trackingClicks.filter(c=>c.status==='confirmed').length;
-  let apiCost = 0;
-  try{ apiCost = Number(localStorage.getItem('pt_api_monthly_cost_aed')) || 0; }catch(e){}
-  const covered = apiCost>0 ? Math.min(100, Math.round(confirmedComm/apiCost*100)) : null;
-  if(!userStats){
-    return `<div class="stat-card" style="max-width:520px;">
-      <div class="lbl">بيانات الحسابات غير متاحة بعد</div>
-      <p style="font-size:12px; color:var(--dim); margin-top:8px; line-height:1.9;">
-        هذا القسم يحتاج جدول "profiles" في قاعدة البيانات (يُنشأ مرة واحدة عبر سكربت SQL جاهز)،
-        بالإضافة لإضافة سطر واحد في admin-data Edge Function للسماح بقراءته. أخبرني إن لم يكن هذا معدًّا بعد وسأعطيك الملفات الجاهزة.
-      </p>
-    </div>`;
-  }
-  return `
-    <div class="stat-grid">
-      <div class="stat-card"><div class="lbl">إجمالي الحسابات المسجّلة</div><div class="val">${userStats.total.toLocaleString()}</div><div class="change">كل من أنشأ حسابًا على المنصة</div></div>
-      <div class="stat-card"><div class="lbl">نشطون خلال 24 ساعة</div><div class="val green">${userStats.dau.toLocaleString()}</div><div class="change">DAU — سجّلوا دخولًا آخر يوم</div></div>
-      <div class="stat-card"><div class="lbl">نشطون خلال 30 يومًا</div><div class="val">${userStats.mau.toLocaleString()}</div><div class="change">MAU — سجّلوا دخولًا آخر شهر</div></div>
-      <div class="stat-card"><div class="lbl">الحجوزات المؤكدة</div><div class="val gold">${bookings.toLocaleString()}</div><div class="change">العمولات المؤكدة: AED ${confirmedComm.toLocaleString()}</div></div>
-    </div>
-    <h3 style="font-size:14.5px; margin:22px 0 10px;">هل تغطي العمولة تكلفة اشتراك API تتبع الطيران؟</h3>
-    <div style="background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:16px; max-width:520px;">
-      <label style="display:block; font-size:12px; color:var(--dim); margin-bottom:6px;">تكلفة الاشتراك الشهري (بالدرهم، قدّرها بنفسك)</label>
-      <div style="display:flex; gap:8px;">
-        <input type="number" id="apiCostInput" value="${apiCost||''}" placeholder="مثال: 33" style="flex:1; background:var(--card); border:1px solid var(--border); border-radius:9px; padding:9px 12px; color:var(--text); font-size:13.5px;">
-        <button class="btn btn-primary" id="apiCostSaveBtn" style="padding:9px 16px;">احسب</button>
-      </div>
-      ${apiCost>0 ? `
-        <div style="margin-top:14px;">
-          <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:6px;">
-            <span>العمولة المؤكدة هذا الشهر: <b style="color:var(--green);">AED ${confirmedComm.toLocaleString()}</b></span>
-            <span>${covered}%</span>
-          </div>
-          <div class="trust-bar-mini" style="width:100%;"><div class="trust-fill-mini" style="width:${covered}%; background:${covered>=100?'var(--green)':'var(--gold)'};"></div></div>
-          <p style="font-size:11.5px; color:var(--dim); margin-top:10px;">
-            ${covered>=100 ? 'العمولة المؤكدة تغطي تكلفة الاشتراك بالكامل هذا الشهر ✅' : `العمولة المؤكدة تغطي ${covered}% فقط من تكلفة الاشتراك — قد يكون مبكرًا للاشتراك في API مدفوع بعد.`}
-          </p>
-        </div>` : ''}
-    </div>`;
+const ledgerEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function ledgerUnavailable(){return '<p>لم يتم الاتصال بسجل التقارير الموثق بعد. لا يمكن تأكيد الأرقام الآن.</p>';}
+function ledgerStatus(){return affiliateReport?.coverage?.length?'آخر مزامنة موثقة: '+affiliateReport.coverage.map(x=>ledgerEsc(x.network)+' '+ledgerEsc(x.synced_at)).join(' · '):'لم تتم مزامنة تقارير الشبكات بعد؛ الأصفار لا تمثل إجمالي حسابات الشركاء.';}
+function ledgerTable(headers,rows){return '<div style="overflow-x:auto"><table class="data"><thead><tr>'+headers.map(h=>'<th>'+ledgerEsc(h)+'</th>').join('')+'</tr></thead><tbody>'+ (rows.length?rows.map(r=>'<tr>'+r.map(v=>'<td>'+ledgerEsc(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+headers.length+'">لا توجد سجلات في المصدر المتصل</td></tr>')+'</tbody></table></div>';}
+function commOverviewHTML(){if(!affiliateReport)return ledgerUnavailable();const r=affiliateReport;
+return '<div class="stat-grid"><div class="stat-card"><div class="lbl">النقرات المسجلة في قاعدة الموقع</div><div class="val">'+r.clicks+'</div></div><div class="stat-card"><div class="lbl">الحجوزات المقبولة في التقارير المستوردة</div><div class="val">'+r.bookings+'</div></div></div><p>'+ledgerStatus()+'</p>'+ledgerTable(['الشريك','النقرات المسجلة'],(r.clicksByPartner||[]).map(x=>[x.partner_name,x.clicks]))+commCommissionsHTML();}
+function commUsageHTML(){return userStats?ledgerTable(['الحسابات','نشط خلال 24 ساعة','نشط خلال 30 يومًا'],[[userStats.total,userStats.dau,userStats.mau]]):ledgerUnavailable();}
+function commClicksHTML(){return affiliateReport?'<p>آخر 100 سجل؛ ليست دليلاً على إتمام الحجز أو تسجيل النقرة لدى الشريك.</p>'+ledgerTable(['الوقت','الشريك','السعر عند النقر','المعرف'],affiliateReport.recentClicks.map(r=>[r.created_at,r.partner_name,r.price+' '+r.currency,r.id])):ledgerUnavailable();}
+function commBookingsHTML(){return affiliateReport?'<p>'+ledgerStatus()+'</p>'+ledgerTable(['الشبكة','المرجع','الشريك','الحالة','المبلغ','العملة'],affiliateReport.transactions.filter(r=>r.transaction_type==='booking'&&['approved','paid'].includes(r.status)).map(r=>[r.network,r.transaction_id,r.partner_name,r.status,r.amount,r.currency])):ledgerUnavailable();}
+function commCommissionsHTML(){return affiliateReport?'<p>'+ledgerStatus()+'</p>'+ledgerTable(['العملة','الحالة','المبلغ حسب التقرير','عدد المعاملات'],affiliateReport.amounts.map(r=>[r.currency,r.status,r.amount,r.transactions])):ledgerUnavailable();}
+function commPartnersHTML(onlyApproved=false){
+ if(!commissionsUnlockedThisSession||!commissionsToken)return ledgerUnavailable();
+ const records=affiliateReport?.partners||[];
+ const registry=[...PARTNERS.map(p=>({name:p.name,kind:p.type==='travel_extra'?'extra':'flight'})),...HOTEL_PROVIDERS.map(p=>({name:p.name,kind:'hotel'})),...AIRLINE_DIRECT_PARTNERS.map(p=>({name:p.airlineName,kind:'flight'})),...window.PrimeTravelPending.getPartners('flight').map(p=>({name:p.name,kind:'flight'}))];
+ const g=window.PTAdminLedger.groups(records,registry);
+ const labels={approved:'قبول البرنامج',approved_email:'موافقة بالبريد',contacted:'قيد التواصل',historical:'ربط سابق يحتاج تحقق',pending:'قيد الموافقة',paused:'متوقف',rejected:'غير مقبول',deferred:'متابعة لاحقة',unknown:'غير مدقق'};
+ const rows=(onlyApproved?g.approved:g.all).map(r=>[r.name,r.kind,r.network,labels[r.membership]||r.membership,r.link,r.selected_offer_approved?'معتمد':'غير مثبت',r.attribution_verified?'مثبت':'غير مثبت',r.reviewed||'لا يوجد تحديث موثق',r.next]);
+ return '<h3>'+(onlyApproved?'البرامج المقبولة':'جميع الشركاء والمتابعة')+'</h3>'+(!affiliateReport?ledgerUnavailable():'<p>القبول لا يعني إثبات تتبع الحجز. جاهزة فعليًا: '+g.ready.length+'</p>')+ledgerTable(['الشريك','الخدمة','الشبكة','العضوية','الرابط','اعتماد العرض','التتبع','آخر تحديث','الإجراء التالي'],rows);
 }
-function commOverviewHTML(){
-  const totalClicks = trackingClicks.length;
-  const totalComm = trackingCommissions.filter(c=>c.status==='pending').reduce((a,b)=>a+b.amount,0);
-  const confirmed = trackingCommissions.filter(c=>c.status==='confirmed').length;
-  const pending = trackingCommissions.filter(c=>c.status==='pending').length;
-  const bookings = trackingClicks.filter(c=>c.status==='confirmed').length;
-  const rate = totalClicks>0 ? ((bookings/totalClicks)*100).toFixed(1) : '0.0';
-  const linkedCount = [...PARTNERS, ...HOTEL_PROVIDERS, ...AIRLINE_DIRECT_PARTNERS].filter(p=>p.commission && p.commission.real).length;
-  return `
-    <div class="stat-grid">
-      <div class="stat-card"><div class="lbl">إجمالي النقرات</div><div class="val">${totalClicks.toLocaleString()}</div><div class="change">عبر ${PARTNERS.length+AIRLINE_DIRECT_PARTNERS.length} جهات</div></div>
-      <div class="stat-card"><div class="lbl">تقديرات النقرات غير المؤكدة (${linkedCount} روابط مفعلة)</div><div class="val gold">AED ${totalComm.toLocaleString()}</div><div class="change">${confirmed} مؤكدة · ${pending} معلقة</div></div>
-      <div class="stat-card"><div class="lbl">معدل التحويل</div><div class="val green">${rate}%</div><div class="change">نقرة → حجز مؤكد</div></div>
-      <div class="stat-card"><div class="lbl">الشركاء النشطون</div><div class="val">${PARTNERS.length+AIRLINE_DIRECT_PARTNERS.length}</div><div class="change">${linkedCount} مربوطة فعليًا برابط تتبع</div></div>
-    </div>
-    <p style="font-size:11px; color:var(--dim); margin-top:10px; background:var(--card2); border:1px dashed var(--border); border-radius:9px; padding:12px;">
-      "تقدير العمولة" أعلاه يشمل السجلات غير المؤكدة فقط، وهو تقدير لا يعني إتمام الحجز. MakeMyTrip غير مفعّل للعمولات حاليًا.
-      تُحسب التقديرات وفق نسب البرامج المسجلة في الموقع. باقي الشركات لا تُحتسب لها أي
-      عمولة حتى يتم التسجيل الفعلي في برنامجها. الرقم المؤكد النهائي لكل حجز يبقى دائمًا في لوحة
-      الشبكة نفسها مباشرة: <a href="https://www.cuelinks.com" target="_blank" style="color:var(--blue-l);">Cuelinks</a> ·
-      <a href="https://www.trip.com/partners" target="_blank" style="color:var(--blue-l);">Trip.com Affiliate</a> ·
-      <a href="https://www.travelpayouts.com" target="_blank" style="color:var(--blue-l);">Travelpayouts</a>
-    </p>
-    <h3 style="font-size:14.5px; margin:20px 0 12px;">توزيع النقرات حسب الشريك</h3>
-    <div style="display:flex; gap:14px; flex-wrap:wrap;">
-      ${[...PARTNERS, ...AIRLINE_DIRECT_PARTNERS].map(p=>{
-        const clicks = trackingClicks.filter(c=>c.partner===p.name).length;
-        const pct = totalClicks>0 ? Math.round(clicks/totalClicks*100) : 0;
-        const commLabel = (p.commission && p.commission.real) ? (p.commission.label || 'مربوطة') : 'بانتظار الربط الفعلي';
-        return `<div style="background:var(--card2); border:1px solid var(--border); border-radius:12px; padding:14px; min-width:190px; flex:1;">
-          <div style="display:flex; justify-content:space-between; margin-bottom:6px; font-size:12.5px;"><b>${p.name}</b><span style="color:var(--gold-l); font-weight:800;">${clicks} نقرة</span></div>
-          <div class="trust-bar-mini" style="width:100%;"><div class="trust-fill-mini" style="width:${pct}%; background:${p.color};"></div></div>
-          <div style="font-size:10.5px; color:var(--dim); margin-top:5px;">${pct}% من إجمالي النقرات · ${commLabel}</div>
-        </div>`;
-      }).join('')}
-    </div>`;
-}
-function commClicksHTML(){
-  const rows = trackingClicks.slice().reverse().slice(0,60);
-  return `
-    <table class="data">
-      <thead><tr><th>الوقت</th><th>الشريك</th><th>السعر</th><th>الحالة</th><th>معرف التتبع</th></tr></thead>
-      <tbody>
-        ${rows.map(c=>`<tr><td>${new Date(c.time).toLocaleString('ar-AE')}</td><td>${c.partner}</td><td>${c.price} ${c.currency}</td>
-          <td><span class="pill ${c.status==='confirmed'?'active':'inactive'}">${c.status==='confirmed'?'حجز مؤكد':'نقرة'}</span></td>
-          <td style="font-family:monospace; font-size:11px; color:var(--dim);">${c.id}</td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center; color:var(--dim);">لا توجد نقرات مسجلة بعد</td></tr>'}
-      </tbody>
-    </table>`;
-}
-function commBookingsHTML(){
-  const rows = trackingCommissions.filter(c=>c.status==='confirmed').slice().reverse().slice(0,60);
-  return `
-    <p style="font-size:12px; color:var(--dim); margin-bottom:14px;">السجلات المؤكدة فقط؛ النقرات والتقديرات ليست حجوزات. التأكيد بعد المطابقة مع تقارير الشريك أو Postback عند تفعيله.</p>
-    <table class="data">
-      <thead><tr><th>الوقت</th><th>الشريك</th><th>السعر عند النقر (ليس قيمة الحجز)</th><th>العمولة المسجلة كمؤكدة</th><th>الحالة</th></tr></thead>
-      <tbody>
-        ${rows.map(c=>{
-          const clickRow = trackingClicks.find(cl=>cl.id===c.clickId);
-          const priceDisplay = clickRow ? `${clickRow.price} ${clickRow.currency}` : '—';
-          return `<tr><td>${new Date(c.time).toLocaleString('ar-AE')}</td><td>${c.partner}</td><td>${priceDisplay}</td>
-          <td style="color:var(--gold-l); font-weight:800;">AED ${c.amount.toLocaleString()}</td>
-          <td><span class="pill ${c.status==='confirmed'?'active':'inactive'}">${c.status==='confirmed'?'مؤكدة':'معلقة'}</span></td></tr>`;
-        }).join('') || '<tr><td colspan="5" style="text-align:center; color:var(--dim);">لا توجد حجوزات بعد</td></tr>'}
-      </tbody>
-    </table>`;
-}
-function commCommissionsHTML(){
-  const total = trackingCommissions.filter(c=>c.status==='pending').reduce((a,b)=>a+b.amount,0);
-  const confirmed = trackingCommissions.filter(c=>c.status==='confirmed').reduce((a,b)=>a+b.amount,0);
-  // ديناميكي بدل رقم ثابت (كان "4 شركات" مكتوب يدوي وبقى غلط بمجرد ما Booking.com اتربط) — بيتحدث لوحده
-  const linkedCount = [...PARTNERS, ...HOTEL_PROVIDERS, ...AIRLINE_DIRECT_PARTNERS].filter(p=>p.commission && p.commission.real).length;
-  return `
-    <div class="stat-grid" style="margin-bottom:24px;">
-      <div class="stat-card"><div class="lbl">تقديرات النقرات غير المؤكدة (${linkedCount} روابط مفعلة)</div><div class="val gold">AED ${total.toLocaleString()}</div></div>
-      <div class="stat-card"><div class="lbl">مؤكدة</div><div class="val green">AED ${confirmed.toLocaleString()}</div></div>
-      
-    </div>
-    <h3 style="font-size:14.5px; margin-bottom:10px;">آلية الحساب — نسب رسمية حقيقية معلنة (وليست تقديرًا عشوائيًا)</h3>
-    <ul style="color:var(--dim); font-size:12.5px; line-height:2; padding-inline-start:20px;">
-      <li><b>Aviasales (طيران):</b> 1.1%–1.3% من قيمة التذكرة، تُدفع فقط عند تأكيد الحجز فعليًا (Travelpayouts)</li>
-      <li><b>Kiwi.com (طيران):</b> 3% ثابتة من قيمة التذكرة (Travelpayouts)</li>
-      <li><b>Trip.com (فنادق):</b> 4.4%–7% من قيمة الحجز، ترتفع مع زيادة حجم الحجوزات الشهرية</li>
-      <li><b>Trip.com (طيران):</b> 0.5%–3% فقط — نسبة منخفضة نسبيًا في هذا القطاع تحديدًا</li>
-      <li><b>MakeMyTrip (الطيران والفنادق):</b> الإحالة المباشرة متاحة دون عمولة حالياً؛ بانتظار موافقة الإمارات وتفعيل تتبع رسمي.</li>
-      <li><b>Booking.com (فنادق):</b> 4% من قيمة الإقامة المكتملة (CJ Affiliate) — <b>Booking.com (طيران):</b> يبدأ من $2 ثابتة للحجز المكتمل (CJ Affiliate)</li>
-      <li><b>Air India (طيران):</b> 0.75% من السعر الأساسي للرحلة الدولية (CJ Affiliate)؛ المبلغ الفعلي يحدده البرنامج</li>
-      <li>باقي الشركات (Agoda, Expedia, Hotels.com, Skyscanner, Wego...) لا تُحتسب لها عمولة حتى تفعيل رابط تتبع صالح.</li>
-    </ul>
-    <p style="font-size:11px; color:var(--dim); margin-top:14px; background:var(--card2); border:1px dashed var(--border); border-radius:9px; padding:12px;">
-      الأرقام هنا تقدير محسوب محليًا بمنتصف النطاق الرسمي المعلن من كل برنامج — أدق بكثير من تقدير
-      عشوائي، لكنها ليست الرقم النهائي المؤكد. تقدير الفنادق الجديد يأخذ الليالي والغرف في الاعتبار عند توفر فندق حقيقي. لا تقدير لـ Air India دون السعر الأساسي؛ السجلات القديمة تحتاج مطابقة العملة. الرقم الحقيقي الفعلي لكل حجز يصل فقط بعد التأكيد من
-      الشريك نفسه، ويظهر في لوحته الخاصة (Cuelinks / Trip.com Affiliate / Travelpayouts) وليس هنا.
-    </p>`;
-}
-document.addEventListener('change',async e=>{
-  if(e.target.id!=='affiliateReviewFile'||!commissionsUnlockedThisSession||!commissionsToken)return;
-  const file=e.target.files?.[0];if(!file)return;
-  const session=commissionsToken;
-  try{
-    if(file.size>750000)throw Error('حجم الملف كبير');
-    const contents=await file.text();
-    if(!commissionsUnlockedThisSession||commissionsToken!==session)return;
-    window.PrimeTravelAffiliateReview.load(contents);renderCommSubtab('partners');showToast('تم تحميل سجل المراجعة لهذه الجلسة');
-  }catch{showToast('تعذر قراءة ملف المراجعة — تحقق من الملف');}
-});
-document.addEventListener('click',e=>{
-  if(e.target.id!=='affiliateReviewClear'||!commissionsUnlockedThisSession||!commissionsToken)return;
-  window.PrimeTravelAffiliateReview?.clear();renderCommSubtab('partners');
-});
-function commPartnersHTML(){
-  if(!commissionsUnlockedThisSession || !commissionsToken) return '<p>افتح قسم العمولات المخصص للإدارة أولاً.</p>';
-  const review=window.PrimeTravelAffiliateReview;
-  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const membership={approved:'مقبول في الحساب',approved_email:'موافقة بالبريد',contacted:'متابعة مدير البرنامج',historical:'إعداد سابق — يحتاج تدقيق',pending:'بانتظار الموافقة',paused:'متوقف',rejected:'مرفوض عبر المسار السابق',deferred:'متابعة لاحقة'};
-  const link={regional_home:'رابط تتبع إقليمي عام',general:'رابط تتبع عام',configured_search:'رابط بحث مُعدّ سابقًا',configured_general:'رابط عام مُعدّ سابقًا',public_search:'بحث عام دون تتبع',public:'رابط عام دون تتبع',none:'لا ينطبق'};
-  const audit=review?review.list().map(r=>{
-    const candidate=r.candidate;
-    return `<tr><td><b>${esc(r.name)}</b><br><small>${esc(r.kind==='flight'?'طيران':r.kind==='hotel'?'فنادق':'حساب')}</small></td><td>${esc(r.network)}</td><td>${esc(membership[r.membership])}</td><td>${esc(link[r.link])}${r.rate?`<br><small>${esc(r.rate)} · ${esc(r.cookieDays||"—")} يوم</small>`:''}${candidate?`<br><small dir="ltr" style="overflow-wrap:anywhere;user-select:all;display:block;">${esc(candidate)}</small>`:''}</td><td><span class="pill inactive">لم يُثبت تتبع العرض المحدد</span><br><small>${esc(r.next)}</small><br><small>${esc(r.reviewed)}</small></td></tr>`;
-  }).join(''):'';
-  return `
-    <h3 style="margin:0 0 10px;">سجل متابعة اعتماد الإحالات</h3>
-    <p style="font-size:12px;color:var(--dim);margin:0 0 12px;">فصل الموافقة على البرنامج عن رابط البحث وعن إثبات تتبع الحجز. روابط Awin هنا للمراجعة فقط — لا تنقر للاختبار أو تحتسب عمولة قبل اعتماد الشريك. لا تُحذف الجهات المعلقة من نتائج المقارنة.</p>
-    <p style="font-size:12px;color:var(--dim);">استورد ملف المراجعة الخاص بك من جهازك. يُعرض في هذه الجلسة فقط ولا يُرسل إلى الخادم.</p>
-    <input id="affiliateReviewFile" type="file" accept=".json,application/json" aria-label="استيراد سجل مراجعة الشركاء">
-    <button id="affiliateReviewClear" type="button" class="btn btn-ghost">مسح السجل من هذه الجلسة</button>
-    <div style="overflow-x:auto;"><table class="data"><thead><tr><th>الشريك</th><th>الشبكة</th><th>الاشتراك</th><th>حالة الرابط</th><th>المتابعة والتتبع</th></tr></thead><tbody>${audit||'<tr><td colspan="5">لم يُستورد سجل المراجعة بعد.</td></tr>'}</tbody></table></div>
-    <h3 style="margin:18px 0 10px;">الروابط الموجودة سابقًا في إعدادات الموقع</h3>
-    <table class="data">
-      <thead><tr><th>الشريك</th><th>النوع</th><th>الثقة</th><th>العمولة الحقيقية</th><th>الحالة</th></tr></thead>
-      <tbody>
-        ${[...PARTNERS.map(p=>({...p, category:p.type==='travel_extra'?'خدمات':'طيران'})), ...HOTEL_PROVIDERS.map(p=>({...p,type:'hotel',category:'فنادق'})), ...AIRLINE_DIRECT_PARTNERS.map(p=>({...p,category:'طيران'}))].map(p=>{
-          const isReal = p.commission && p.commission.real;
-          return `<tr>
-          <td><b>${p.name} — ${p.category}</b><br><small style="color:var(--dim);">${p.site||'رابط بحث ديناميكي'}</small></td>
-          <td>${p.type==='hotel'?'فنادق':p.type==='ota'?'مكتب حجز':p.type==='airline_direct'?'شركة طيران (حجز مباشر)':p.type==='travel_extra'?'خدمة إضافية (تعويض/أنشطة)':'محرك بحث مقارنة'}</td>
-          <td>${p.trust==null?"—":`${p.trust}%`}</td>
-          <td>${isReal ? p.commission.label : '<span style="color:var(--dim);">—</span>'}</td>
-          <td><span class="pill ${isReal ? 'active' : 'inactive'}">${isReal ? 'رابط مُعدّ سابقًا — غير مثبت' : 'بانتظار الربط'}</span>${(!isReal||p.followUp)?`<br><small style="color:var(--dim);">${p.followUp||'متابعة الموافقة ورابط الإحالة المباشرة'}</small>`:''}</td>
-        </tr>`;
-        }).join('')}
-      </tbody>
-    </table>`;
-}
-
 function renderAdminAll(){
   document.getElementById('recentActivity').innerHTML = auditData.slice(0,3).map(a=>
     `<tr><td>${a.action}</td><td>${a.by}</td><td>${a.time}</td></tr>`).join('');
@@ -6365,6 +6117,7 @@ if (new URLSearchParams(window.location.search).get('admin') === '1') {
 }
 </script>
 <script src="/affiliate-review.js"></script>
+<script src="/admin-partner-ledger.js"></script>
 <script src="/pending-referrals.js"></script>
 <script src="/live-search.js"></script>
 </body>
