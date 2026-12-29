@@ -385,6 +385,48 @@ else (() => {
   #resultsPage .pt-stage:empty{display:none}
   @media(max-width:760px){.pt-unified-legs .pt-compare-leg{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}.pt-unified-summary{padding:8px}.pt-unified-heading h2{font-size:17px}.pt-unified-total strong{font-size:19px}}
 `;
+  css.textContent += `
+  /* Accessible PrimeTravel365 palette — text roles never reuse decorative gold. */
+  :root[data-pt-theme="white"]{--bg:#f7f9fc;--bg2:#edf2f7;--card:#ffffff;--card2:#f0f4f8;--border:#a9bacb;--text:#172c40;--dim:#425970;--blue:#174a7b;--blue-l:#245e95;--gold:#a87524;--gold-l:#754b0d;--green:#16643e;--red:#a62b39;--orange:#98500d;--purple:#66429c;--pt-heading:#173b5b;--pt-ring-base:#b48743;--pt-ring-light:#ffda71;--pt-gold-surface:#eac46a;background:var(--bg);color-scheme:light}
+  :root[data-pt-theme="sand"]{--bg:#f5ecdf;--bg2:#e9d9c4;--card:#fffaf2;--card2:#f0e4d4;--border:#b79a76;--text:#382315;--dim:#61452f;--blue:#694226;--blue-l:#79502f;--gold:#a36a17;--gold-l:#704008;--green:#215d3a;--red:#9d2935;--orange:#8b4814;--purple:#68418a;--pt-heading:#4a2815;--pt-ring-base:#b77a28;--pt-ring-light:#ffe9a1;--pt-gold-surface:#e9b95c;background:var(--bg);color-scheme:light}
+  :root[data-pt-theme="navy"]{--text:#f3f7ff;--dim:#b9cbe0;--blue:#1c56c0;--blue-l:#275fc9;--gold-l:#ffda82;--green:#5ee09a;--pt-heading:#f3f7ff;--pt-ring-base:#ac8138;--pt-ring-light:#fff1b8;--pt-gold-surface:#edbd60;color-scheme:dark}
+  :root[data-pt-theme] :is(.hero-search-shell,.flag-dd,.trip-details-page){--bg:inherit;--bg2:inherit;--card:inherit;--card2:inherit;--border:inherit;--text:inherit;--dim:inherit}
+  :root[data-pt-theme] .pt-home-main .hero-search-shell,:root[data-pt-theme] .trip-details-page{background:var(--card);color:var(--text)}
+  :root[data-pt-theme] .flag-dd{background:var(--card);color:var(--text)}
+  :root[data-pt-theme] .flag-dd :is(.fo-city,.flag-opt){color:var(--text)}
+  :root[data-pt-theme] .flag-dd :is(.flag-country-head,.fo-airport,.fo-sub,.fo-empty){color:var(--dim)}
+  :root[data-pt-theme] :is(.field,.popover,.pt-pax-panel,.pt-compare-card,.pt-manual-selection,.pt-booking-offers,.pt-unified-no-offer,.filters,.hotel-card){color:var(--text)}
+  :root[data-pt-theme] :is(input,select,textarea){color:var(--text)}
+  :root[data-pt-theme] :is(input,textarea)::placeholder{color:var(--dim);opacity:1}
+  :root[data-pt-theme] select option{background:var(--card);color:var(--text)}
+  :root[data-pt-theme] :is(.section-head .sub,.pt-compare-intro small,.pt-panel-title){color:var(--dim);text-shadow:none}
+  :root[data-pt-theme] :is(.btn-gold,.back-link,.book-now,.wego-price-book-btn,.hotel-provider-row button,.room-type-card .rt-price button){background:linear-gradient(135deg,#ffe2a0,var(--pt-gold-surface));color:#382315}
+  :root[data-pt-theme] .deal-badge.cheapest{background:var(--pt-gold-surface);color:#382315}
+  :root[data-pt-theme] .country-imgs .cell span{background:rgba(24,20,16,.85);color:#fff}
+  :root[data-pt-theme] .wego-price-badge.cheapest,:root[data-pt-theme] .tdp-point .ovn-badge{background:var(--green);color:var(--card)}
+  :root[data-pt-theme] :is(.btn-primary,.search-btn,.trip-tabs button.active,.sort-tab.active,.sched-mode-btn.active){color:#fff}
+  :root[data-pt-theme] .sort-tab.active{background:var(--blue)}
+  :root[data-pt-theme] .sort-tab.active .sort-tab-price{color:#fff}
+  :root[data-pt-theme] .hero-search-shell :is(.hs-tab,.hs-tab.active){color:var(--text);background:var(--card2)}
+  :root[data-pt-theme] .hero-search-shell .hs-tab.active{background:var(--card);border-color:var(--gold)}
+  :root[data-pt-theme] :is(.nav-row select,.pt-theme-picker){background:var(--card);color:var(--text)}
+  :root[data-pt-theme="navy"] .pt-home-main .hero :is(p,.eyebrow),:root[data-pt-theme="navy"] .section-head .sub,:root[data-pt-theme="navy"] .pt-compare-intro small{background:var(--card);border-radius:8px;padding:5px 8px;color:var(--text);text-shadow:none}
+  :root[data-pt-theme] :is(.field,select,input,button,a,summary):focus-visible{outline:2px solid var(--blue-l);outline-offset:3px}
+  /* Only major headings animate. The opaque inner layer protects every glyph. */
+  @property --pt-ring-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+  @keyframes ptHeadingOrbit{to{--pt-ring-angle:360deg}}
+  :root[data-pt-theme] :is(.pt-home-main .hero h1,.section-head h2,.pt-compare-intro h2,.flight-group-title #flightGroupLabel,.pt-unified-heading h2,.pt-split-heading h3,.tdp-head h2,.pt-booking-offers>h3,.filters>h4,.footer-col h4){
+    display:inline-block;max-width:100%;width:fit-content;box-sizing:border-box;line-height:1.45;padding:7px 14px;border:2px solid transparent;border-radius:10px;color:var(--pt-heading);text-shadow:none;
+    background:linear-gradient(var(--card),var(--card)) padding-box,conic-gradient(from var(--pt-ring-angle,0deg),var(--pt-ring-base) 0deg 275deg,var(--pt-ring-light) 315deg,#fff1bb 330deg,var(--pt-ring-base) 360deg) border-box;
+    box-shadow:0 2px 9px #a86e2224;animation:ptHeadingOrbit 5s linear infinite;
+  }
+  :root[data-pt-theme] .pt-home-main .hero h1{margin-bottom:8px}
+  :root[data-pt-theme] :is(.section-head,.pt-compare-intro,.pt-unified-heading){gap:10px;flex-wrap:wrap}
+  :root[data-pt-theme="sand"] :is(.pt-home-main .hero-search-shell,#resultsPage .pt-pair,#resultsPage .pt-search-bar,.pt-booking-offers,.pt-split-summary,.pt-split-card.selected,.pt-compare-card){animation:none;border-color:var(--border)}
+  :root[data-pt-theme="sand"] :is(.pt-split-card.selected,.pt-manual-selection,.pt-unified-summary){border-color:var(--gold)}
+  @media(prefers-reduced-motion:reduce){:root[data-pt-theme] :is(.pt-home-main .hero h1,.section-head h2,.pt-compare-intro h2,.flight-group-title #flightGroupLabel,.pt-unified-heading h2,.pt-split-heading h3,.tdp-head h2,.pt-booking-offers>h3,.filters>h4,.footer-col h4){animation:none}}
+  @media(max-width:760px){:root[data-pt-theme] :is(.section-head h2,.pt-compare-intro h2,.pt-unified-heading h2,.pt-home-main .hero h1){padding:6px 10px}}
+`;
   document.head.append(css);
   const searchBar=node('form',null,'pt-search-bar');searchBar.setAttribute('aria-label','Flight search');
   $('resultsFlightsDisclaimer').before(searchBar);
