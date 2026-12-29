@@ -1160,7 +1160,6 @@ else (() => {
   buildDeals();buildTicker();
   openCorpModal=()=>showToast(label('هذه الخدمة غير مفعلة في الاختبار','Not enabled in this preview'));
   document.querySelectorAll('.corp-card').forEach(c=>c.onclick=()=>openCorpModal());
-  openAdminApp=()=>showToast(w(25));$('adminApp')?.classList.remove('open');
-  openAuthModal=()=>showToast(w(25));
+  if(!IS_PUBLIC_SITE){openAdminApp=()=>showToast(w(25));$('adminApp')?.classList.remove('open');openAuthModal=()=>showToast(w(25));}
   document.querySelectorAll('#resultsPage .results-quicknav .rqn-btn:not(:first-child)').forEach(b=>b.onclick=()=>{goHome();showToast(label('استخدم بحث الفنادق أو الطيران','Use the hotel or flight search'));});
 })();
