@@ -114,8 +114,8 @@ else (() => {
   function appendPending(container,kind,options=[],settings={}){
     const registry=kind==='hotel'?HOTEL_PROVIDERS:PARTNERS.filter(p=>!['travel_extra','extra'].includes(p.type));
     const known=pending.getPartners(kind), canon=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,'').replace(/com$/,'');
-    const all=[...registry.map(p=>({...known.find(k=>canon(k.name)===canon(p.name)),name:p.name,registry:p,status:known.find(k=>canon(k.name)===canon(p.name))?.status||(p.commission?.real?'verify':'pending')})),...known.filter(k=>!registry.some(p=>canon(k.name)===canon(p.name)))];
-    const list=all.filter(p=>!options.some(o=>canon(o.agent||o.name)===canon(p.name)&&o.action)).sort((a,b)=>Number(Boolean(b.registry?.commission?.real))-Number(Boolean(a.registry?.commission?.real)));
+    const all=[...registry.map(p=>({...known.find(k=>canon(k.name)===canon(p.name)),name:p.name,registry:p,})),...known.filter(k=>!registry.some(p=>canon(k.name)===canon(p.name)))];
+    const list=all.filter(p=>!options.some(o=>canon(o.agent||o.name)===canon(p.name)&&o.action));
 
     if(!list.length)return;
     const details=node('details',null,'pt-more-partners');if(settings.open)details.open=true;details.append(node('summary',(settings.roundTripSearch?label('البحث عن الذهاب والعودة لدى مواقع الحجز','Search round trip on booking sites'):label('مواقع حجز أخرى','More booking sites'))+' ('+list.length+')'));container.append(details);
@@ -133,7 +133,7 @@ else (() => {
       a.textContent=settings.roundTripSearch?label('بحث ذهاب وعودة — أعد تأكيد الرحلات','Search round trip — reselect flights'):label('البحث لدى الشريك — تحقق من التفاصيل','Search partner — verify details');a.target='_blank';a.rel='noopener noreferrer';
       const exact=!settings.roundTripSearch&&kind==='flight'&&p.name==='EaseMyTrip'&&container===root?pending.easeTestLink(query):null;
       if(exact){a.href=exact;a.textContent=label('فتح نتائج الرحلة لدى EaseMyTrip','Open this search on EaseMyTrip');}
-      const actions=node('div',null,'pt-partner-actions');actions.append(a);c.append(actions);partnerList.append(c);
+      const actions=node('div',null,'pt-partner-actions');a.addEventListener('click',()=>trackClick(p.name,0,kind));actions.append(a);c.append(actions);partnerList.append(c);
     }
   }
   const label=(ar,en)=>currentLang==='ar'?ar:en;
@@ -561,7 +561,7 @@ else (() => {
         priceDetail(action,o.price);
         if(o.baggage?.details?.length){const bag=node('div',null,'pt-bag-info');if(o.baggage.carryIncluded)bag.append(node('span',label('مقصورة مشمولة','Carry-on included'),'pt-bag-pill'));if(o.baggage.checkedIncluded)bag.append(node('span',label('مشحونة مشمولة','Checked included')+(Number.isFinite(o.baggage.checkedKg)?' · '+o.baggage.checkedKg+' kg':''),'pt-bag-pill'));for(const line of o.baggage.details)bag.append(node('div',line));info.append(bag);}
         else info.append(node('small',label('الأمتعة: تحقق لدى جهة الحجز','Baggage: check booking site'),'pt-live-note'));
-        if(isDirect){action.append(btn(query.return_date?label('احجز الذهاب والعودة','Book round trip'):label('احجز الآن','Book now'),()=>openAction(o.action)));}
+        if(isDirect){action.append(btn(query.return_date?label('احجز الذهاب والعودة','Book round trip'):label('احجز الآن','Book now'),()=>openAction(o.action,o.agent,o.price)));}
         else info.append(node('small',w(11),'pt-live-note'));
         c.append(info,action);panel.append(c);
       };
@@ -573,7 +573,7 @@ else (() => {
         info.append(node('b',c.names.map(displayCarrier).join(' / ')),node('small',label('الموقع الرسمي لشركة الطيران','Official airline website'),'pt-live-note'));
         if(c.url){
           info.append(node('small',mixedRound?label('موقع الشركة الرسمي؛ لا يوجد عرض مؤكد للرحلتين معًا من هذه الشركة.','Official site; no confirmed combined offer from this airline.'):label('أعد اختيار الذهاب والعودة والتواريخ على موقع الشركة.','Re-enter your itinerary and travel dates on the airline site.'),'pt-live-note'));
-          const a=node('a',label('زيارة موقع الشركة — بحث جديد','Airline website — new search'),'btn btn-ghost');a.href=c.url;a.target='_blank';a.rel='noopener noreferrer';action.append(a);
+          const a=node('a',label('زيارة موقع الشركة — بحث جديد','Airline website — new search'),'btn btn-ghost');a.href=c.url;a.addEventListener('click',()=>trackClick(c.names.join(' / '),0,'airline'));a.target='_blank';a.rel='noopener noreferrer';action.append(a);
         }else{
           info.append(node('small',label('لم يصلنا رابط رسمي مؤكد لهذه الشركة بعد.','No verified official link for this airline yet.'),'pt-live-note'));
         }
@@ -1026,11 +1026,12 @@ else (() => {
     }
     card.append(price);return card;
   }
-  function openAction(a){
+  function openAction(a,partner,price){
     if(a?.kind!=='selected_offer_redirect')return;
     let u;try{u=new URL(a.url);}catch{return;}
     if(u.protocol!=='https:'||u.hostname!=='www.google.com'||u.port||u.username||u.password||u.pathname!=='/travel/clk/f')return;
     if(!a.post_data&&!u.search)return;
+    trackClick(partner,price,'agent');
     if(!a.post_data){window.open(u.href,'_blank','noopener,noreferrer');return;}
     const f=node('form');f.method='POST';f.action=u.href;f.target='_blank';f.rel='noopener noreferrer';
     for(const [k,v] of new URLSearchParams(a.post_data)){const input=node('input');input.type='hidden';input.name=k;input.value=v;f.append(input);}
@@ -1133,7 +1134,7 @@ else (() => {
         info.append(node('b',h.name));price.append(node('strong',value),node('span',label('لليلة','per night')));
         if(h.rating!=null)info.append(node('small',label('التقييم من المصدر: ','Provider rating: ')+h.rating,'pt-live-note'));
         if(h.hotelClass)info.append(node('small',h.hotelClass,'pt-live-note'));
-        if(h.website){const a=node('a',label('موقع الفندق — تحقق من التوافر','Hotel website — verify availability'),'btn btn-ghost');a.href=h.website;a.target='_blank';a.rel='noopener noreferrer';price.append(a);}
+        if(h.website){const a=node('a',label('موقع الفندق — تحقق من التوافر','Hotel website — verify availability'),'btn btn-ghost');a.href=h.website;a.addEventListener('click',()=>trackClick(h.name,h.nightly,'hotel'));a.target='_blank';a.rel='noopener noreferrer';price.append(a);}
         card.append(info,price);hroot.append(card);
       }
     }
