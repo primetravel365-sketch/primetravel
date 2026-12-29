@@ -7,7 +7,7 @@ const server=http.createServer((req,res)=>{
  const q=new URL(req.url,'http://local').searchParams;
  if(req.url.startsWith('/api/live-hotels'))return res.end(JSON.stringify({source:'Test fixture',currency:'AED',retrievedAt:new Date().toISOString(),properties:[{name:'Fixture Hotel',nightly:321,rating:4.2,website:'https://example.com'}]}));
  const base={source:'Test fixture',currency:'AED',retrievedAt:new Date().toISOString()};
- if(q.has('booking_token')){bookingRequests.push([q.get('origin'),q.get('destination'),q.get('return_date'),q.get('booking_token')]);return res.end(JSON.stringify({...base,stage:'booking',options:[{agent:'Air Arabia',price:1400,referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}},{agent:'Mytrip',price:1410,referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}}]}));}
+ if(q.has('booking_token')){bookingRequests.push([q.get('origin'),q.get('destination'),q.get('return_date'),q.get('booking_token')]);return res.end(JSON.stringify({...base,stage:'booking',options:[{agent:'Air Arabia',price:1400,baggage:{details:['1 free carry-on'],carryIncluded:true,checkedIncluded:false},referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}},{agent:'Mytrip',price:1410,baggage:{details:['1 free checked bag (23 kg)'],carryIncluded:false,checkedIncluded:true,checkedKg:23},referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}}]}));}
  if(!q.get('return_date')){const out=q.get('origin')==='AUH';return res.end(JSON.stringify({...base,stage:'one-way',flights:[{price:out?650:700,duration:200,booking_token:out?'out-a':'ret-a',segments:[out?{from:'AUH',to:'CAI',depart:'2027-07-04 12:00',arrive:'2027-07-04 14:00',airline:'Air Arabia',number:'G9 1',minutes:210}:{from:'CAI',to:'AUH',depart:'2027-09-01 12:00',arrive:'2027-09-01 16:20',airline:'Air Arabia',number:'G9 2',minutes:200}]},{price:out?750:800,duration:220,booking_token:out?'out-b':'ret-b',segments:[out?{from:'AUH',to:'CAI',depart:'2027-07-04 15:00',arrive:'2027-07-04 17:00',airline:'EgyptAir',number:'MS 1'}:{from:'CAI',to:'AUH',depart:'2027-09-01 17:00',arrive:'2027-09-01 21:00',airline:'EgyptAir',number:'MS 2'}]}]}));}
  if(q.has('departure_token'))return res.end(JSON.stringify({...base,stage:'return',flights:[{price:1400,duration:200,booking_token:'ret',segments:[{from:'CAI',to:'AUH',depart:'2027-09-01 12:00',arrive:'2027-09-01 16:20',airline:'Air Arabia',number:'G9 2',minutes:200}]}]}));
  return res.end(JSON.stringify({...base,stage:'outbound',flights:[{price:1234,duration:210,departure_token:'abc',segments:[{from:'AUH',to:'CAI',depart:'2027-07-04 12:00',arrive:'2027-07-04 14:00',airline:'Air Arabia',number:'G9 1',minutes:210}]}]}));
@@ -29,6 +29,11 @@ mode='live';await page.locator('#backHome').click();await page.locator('#searchB
 await page.locator('.pt-split-card').first().waitFor();
 assert.equal(await page.locator('.pt-split-column').count(),2);
 assert.equal(await page.locator('.pt-split-card').count(),4);
+assert.equal(await page.locator('.pt-pick').count(),4);
+await page.locator('.pt-pick').filter({hasText:'أرخص شركتين مختلفتين'}).getByRole('button',{name:'اختيار الرحلتين'}).click();
+assert.match(await page.locator('.pt-split-summary').innerText(),/مصر للطيران/);
+assert.match(await page.locator('.pt-split-summary').innerText(),/العربية للطيران/);
+
 await page.locator('.pt-split-column').nth(0).getByText('العربية للطيران · Air Arabia',{exact:true}).locator('xpath=ancestor::article').getByRole('button',{name:'اختيار'}).click();
 await page.locator('.pt-split-column').nth(1).getByText('مصر للطيران · EgyptAir',{exact:true}).locator('xpath=ancestor::article').getByRole('button',{name:'اختيار'}).click();
 assert.match(await page.locator('.pt-split-summary').innerText(),/1,450|١٬٤٥٠/);assert.match(await page.locator('.pt-split-summary').innerText(),/725/);await page.getByRole('button',{name:'قارن الرحلتين المختارتين كتذكرة واحدة'}).click();await page.getByText('لم يُرجع المصدر تذكرة واحدة لنفس الرحلتين؛ يمكنك حجزهما مستقلتين.').waitFor();
@@ -36,6 +41,12 @@ await page.getByRole('button',{name:'مقارنة الحجز للرحلتين'})
 await page.getByRole('heading',{name:'حجز رحلة العودة'}).waitFor();await page.getByRole('heading',{name:'أقل مجموع من عروض الحجز للرحلتين المختارتين'}).waitFor();
 assert.deepEqual(bookingRequests.slice(-2),[['AUH','CAI','','out-a'],['CAI','AUH','','ret-b']]);
 assert.equal(await page.locator('.pt-booking-offers').count(),2);
+await page.getByRole('combobox',{name:'حجز رحلة الذهاب — الأمتعة'}).selectOption('kg23');
+assert.match(await page.locator('.pt-booking-total').innerText(),/2,810|٢٬٨١٠/);
+await page.getByRole('combobox',{name:'حجز رحلة العودة — الأمتعة'}).selectOption('kg30');
+assert.match(await page.locator('.pt-booking-total').innerText(),/لا يتوفر مجموع مؤكد/);
+await page.getByRole('combobox',{name:'حجز رحلة العودة — الأمتعة'}).selectOption('all');
+
 assert.doesNotMatch(await page.locator('#resultsPage').innerText(),/العمولة غير مؤكدة|قيد المتابعة|غير متتبع/);
 await page.getByRole('button',{name:'تذكرة ذهاب وعودة واحدة'}).click();
 await page.getByRole('button',{name:'عرض رحلات العودة المتاحة'}).first().click();

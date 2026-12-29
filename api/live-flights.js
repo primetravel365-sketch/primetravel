@@ -36,10 +36,18 @@ function safeLogo(value){
 // Only explicit provider baggage statements; missing or ambiguous fields stay unknown.
 function baggageInfo(lines){
   const details=Array.isArray(lines)?lines.filter(x=>typeof x==='string').slice(0,12).map(x=>x.slice(0,220)):[];
-  const text=details.join(' | ');
-  const carryIncluded=/(?:\b[1-9]\d* free carry-on\b|حقيبة(?: يد| مقصورة)? مجانية|حقائب (?:يد|مقصورة) مجانية)/i.test(text);
-  const checkedIncluded=/(?:\b[1-9]\d* free checked bags?\b|\b(?:first|1st) checked bag(?: is|:)? free\b|حقيبة (?:مسجلة|مشحونة) مجانية|حقائب (?:مسجلة|مشحونة) مجانية)/i.test(text);
-  return {details,carryIncluded,checkedIncluded};
+  // Match entire affirmative statements only. Unknown dimensions, paid allowances,
+  // and negative/conditional statements must never become an included-bag claim.
+  const carry=/^(?:[1-9]\d* free carry-on(?: bags?)?|(?:first|1st) carry-on(?: bag)?(?: is|:)? free|حقيبة(?: يد| مقصورة)? مجانية|حقائب (?:يد|مقصورة) مجانية)(?:\s*\((?:up to )?\d+(?:\.\d+)?\s*(?:kg|كجم|كغ)\))?\s*[.]?$/i;
+  const checked=/^(?:[1-9]\d* free checked bags?|(?:first|1st) checked bag(?: is|:)? free|حقيبة (?:مسجلة|مشحونة) مجانية|حقائب (?:مسجلة|مشحونة) مجانية)(?:\s*\((?:up to )?(\d+(?:\.\d+)?)\s*(?:kg|كجم|كغ)\))?\s*[.]?$/i;
+  const carryIncluded=details.some(x=>carry.test(x.trim()));
+  const matches=details.map(x=>x.trim().match(checked)).filter(Boolean);
+  const checkedIncluded=matches.length>0;
+  const weights=matches.map(m=>m[1]?Number(m[1]):null);
+  // A weight is recorded only if every affirmative checked-bag line gives
+  // the same explicit allowance. Do not add up multiple weights or bags.
+  const checkedKg=weights.length&&weights.every(w=>w!==null&&w===weights[0]&&w>0&&w<=50)?weights[0]:null;
+  return {details,carryIncluded,checkedIncluded,...(checkedKg!==null?{checkedKg}:{})};
 }
 function normalize(data,q) {
   const base={source:'SerpApi / Google Flights',currency:q.currency,retrievedAt:new Date().toISOString()};

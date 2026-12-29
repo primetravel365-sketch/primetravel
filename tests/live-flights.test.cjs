@@ -82,3 +82,11 @@ test('baggage filter only confirms explicit free allowance, not unknown or paid 
  assert.equal(data.options[0].baggage.carryIncluded,true);
  assert.equal(data.options[0].baggage.checkedIncluded,false);
 });
+
+test('explicit included checked weight only, no paid or uncertain weight',()=>{
+ const {baggageInfo}=handler;
+ assert.equal(baggageInfo(['1 free checked bag (23 kg)']).checkedKg,23);
+ assert.equal(baggageInfo(['1st checked bag: free (30 kg)']).checkedKg,30);
+ for(const lines of [['1st checked bag: 187 (23 kg)'],['No free checked bags (23 kg)'],['1 free checked bag (23 kg)','1 free checked bag (30 kg)'],['1 free checked bag','1 free checked bag (23 kg)'],['1 free checked bag (23 kg) if eligible']])assert.equal(baggageInfo(lines).checkedKg,undefined);
+ assert.equal(baggageInfo(['1st checked bag: 187 (23 kg)']).checkedIncluded,false);
+});
