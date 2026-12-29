@@ -23,17 +23,16 @@ const searchRect=await page.locator('.pt-home-main').boundingBox(),videoRect=awa
 await page.locator('.pt-theme-picker').selectOption('white');await page.evaluate(()=>{
  function locate(code){for(let ci=0;ci<COUNTRIES.length;ci++){const ai=COUNTRIES[ci].airports.findIndex(a=>a.code===code);if(ai>=0)return [ci,ai]}}
  [fromIdx,fromApIdx]=locate('AUH');[toIdx,toApIdx]=locate('CAI');renderFlagDisplays();document.querySelector('.trip-tabs [data-i18n="trip_round"]').click();document.getElementById('depDate').value='2027-07-04';document.getElementById('retDate').value='2027-09-01';setPaxValue('adults',2);
-});await page.locator('#searchBtn').click();await page.getByText('تعذر تحميل الأسعار لهذا الاتجاه.',{exact:true}).first().waitFor();await page.locator('#resultsPage .pt-more-partners summary').click();await page.getByRole('link',{name:'فتح نتائج الرحلة لدى EaseMyTrip'}).waitFor();
+});await page.locator('#searchBtn').click();await page.getByText('لا توجد تركيبات مطابقة. غيّر الفلاتر أو اختر كل اتجاه على حدة.',{exact:true}).waitFor();await page.locator('#resultsPage .pt-more-partners summary').click();await page.getByRole('link',{name:'فتح نتائج الرحلة لدى EaseMyTrip'}).waitFor();
 assert.equal(await page.locator('#resultsPage .pt-live-root').getByText('MakeMyTrip',{exact:true}).count(),1);
 mode='live';await page.locator('#backHome').click();await page.locator('#searchBtn').click();
-await page.locator('.pt-split-card').first().waitFor();
-assert.equal(await page.locator('.pt-split-column').count(),2);
+await page.locator('.pt-compare-card').first().waitFor();
+assert.equal(await page.locator('.pt-compare-card').count(),4);
+assert.equal(await page.locator('.pt-compare-leg').count(),8);
+assert.equal(await page.locator('.pt-compare-card').filter({hasText:'مصر للطيران'}).filter({hasText:'العربية للطيران'}).count(),2);
+assert.match(await page.locator('.pt-compare-card').first().innerText(),/متوسط للفرد/);
+await page.getByRole('button',{name:'كوّن رحلتك'}).click();
 assert.equal(await page.locator('.pt-split-card').count(),4);
-assert.equal(await page.locator('.pt-pick').count(),4);
-await page.locator('.pt-pick').filter({hasText:'أرخص شركتين مختلفتين'}).getByRole('button',{name:'اختيار الرحلتين'}).click();
-assert.match(await page.locator('.pt-split-summary').innerText(),/مصر للطيران/);
-assert.match(await page.locator('.pt-split-summary').innerText(),/العربية للطيران/);
-
 await page.locator('.pt-split-column').nth(0).getByText('العربية للطيران · Air Arabia',{exact:true}).locator('xpath=ancestor::article').getByRole('button',{name:'اختيار'}).click();
 await page.locator('.pt-split-column').nth(1).getByText('مصر للطيران · EgyptAir',{exact:true}).locator('xpath=ancestor::article').getByRole('button',{name:'اختيار'}).click();
 assert.match(await page.locator('.pt-split-summary').innerText(),/1,450|١٬٤٥٠/);assert.match(await page.locator('.pt-split-summary').innerText(),/725/);await page.getByRole('button',{name:'قارن الرحلتين المختارتين كتذكرة واحدة'}).click();await page.getByText('لم يُرجع المصدر تذكرة واحدة لنفس الرحلتين؛ يمكنك حجزهما مستقلتين.').waitFor();
@@ -48,7 +47,7 @@ assert.match(await page.locator('.pt-booking-total').innerText(),/لا يتوف�
 await page.getByRole('combobox',{name:'حجز رحلة العودة — الأمتعة'}).selectOption('all');
 
 assert.doesNotMatch(await page.locator('#resultsPage').innerText(),/العمولة غير مؤكدة|قيد المتابعة|غير متتبع/);
-await page.getByRole('button',{name:'تذكرة ذهاب وعودة واحدة'}).click();
+await page.getByRole('button',{name:'تذكرة واحدة',exact:true}).click();await page.getByRole('button',{name:'البحث في جميع عروض التذاكر المشتركة'}).click();
 await page.getByRole('button',{name:'عرض رحلات العودة المتاحة'}).first().click();
 await page.locator('.pt-return-option input').waitFor();
 assert.equal(await page.locator('.pt-return-option input').isChecked(),true);

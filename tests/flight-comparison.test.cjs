@@ -20,3 +20,14 @@ test('booking totals honor independent filters and require redirectable actual q
  const action={kind:'selected_offer_redirect'},options=[{price:80},{price:100,action,baggage:{carryIncluded:true}},{price:120,action,baggage:{checkedIncluded:true,checkedKg:23}},{price:130,action,baggage:{carryIncluded:true,checkedIncluded:true,checkedKg:30}}];
  assert.equal(rank.bestOffer(options).price,100);assert.equal(rank.bestOffer(options,'checked').price,120);assert.equal(rank.bestOffer(options,'kg20').price,120);assert.equal(rank.bestOffer(options,'kg30').price,130);assert.equal(rank.bestOffer(options,'both').price,130);assert.equal(rank.bestOffer(options.slice(0,2),'kg23'),null);
 });
+test('compact list covers all independent combinations, diverse first and strict price sorting',()=>{
+ const out=[f(100,100,'A'),f(105,105,'A'),f(130,70,'B')],ret=[f(90,100,'A'),f(99,110,'A'),f(150,60,'C')];
+ const all=rank.comparisonList(out,ret);
+ assert.equal(all.length,9);
+ assert.equal(new Set(all.slice(0,4).map(p=>p.carrierPair)).size,4);
+ assert.ok(all.some(p=>p.out===out[2]&&p.ret===ret[2]&&p.mixed&&p.total===280));
+ assert.ok(all.every(p=>p.total===p.out.price+p.ret.price));
+ assert.deepEqual(rank.comparisonList(out,ret,'cheapest').map(p=>p.total),[190,195,199,204,220,229,250,255,280]);
+ assert.equal(rank.comparisonList(out,ret,'fastest')[0].minutes,130);
+ assert.deepEqual(rank.comparisonList(out,[]),[]);
+});
