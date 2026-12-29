@@ -1686,8 +1686,9 @@ footer{border-top:1px solid var(--border); margin-top:40px; padding:24px 0; text
    to expose in browser code as long as Row Level Security (RLS)
    policies control what it can actually read/write.
    ============================================================ */
-const SUPABASE_URL = 'https://preview-disabled.invalid';
-const SUPABASE_ANON_KEY = 'sb_publishable_IlLQB1I3LYfgtacPMrc9_w_7pC6m_ej';
+const IS_PUBLIC_SITE = location.protocol==='https:' && ['primetravel365.com','www.primetravel365.com'].includes(location.hostname);
+const SUPABASE_URL = IS_PUBLIC_SITE ? "https://pvspphmdonxvsgicmylp.supabase.co" : 'https://preview-disabled.invalid';
+const SUPABASE_ANON_KEY = IS_PUBLIC_SITE ? "sb_publishable_IlLQB1I3LYfgtacPMrc9_w_7pC6m_ej" : 'preview-disabled';
 
 /* ============================================================
    إصلاح مشكلة "الخروج التلقائي بعد التحديث":
@@ -1709,7 +1710,7 @@ const SUPABASE_ANON_KEY = 'sb_publishable_IlLQB1I3LYfgtacPMrc9_w_7pC6m_ej';
 // آلية تحميل السكريبتات الطبيعية في المتصفح (بدون eval إطلاقًا)، ولا يوقف أي كود آخر بالصفحة أثناء الانتظار.
 let sb = null;
 let sbLoadFailed = false;
-function _sbInit(){ sbLoadFailed=true; return; // preview: disable production account connection
+function _sbInit(){ if(!IS_PUBLIC_SITE){sbLoadFailed=true;return;}
 
   if (window.supabase && typeof window.supabase.createClient === 'function') {
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -5215,10 +5216,12 @@ async function loadUserStatsFromSupabase(){
 
 
 function trackClick(partnerName,price,source){
- // Preview disabled: no traffic from tests may enter production.
- if(!sb||!partnerName)return;
- // A click is not a confirmed booking; no monetary estimate, no local increment.
- void sb.from('tracking_clicks').insert({partner_name:partnerName,price:Number.isFinite(price)?price:0,currency:'AED',status:'clicked'}).then(({error})=>{if(error)console.warn('Click not recorded');});
+ if(!IS_PUBLIC_SITE||!partnerName||!globalThis.crypto?.randomUUID)return;
+ const body=JSON.stringify({id:crypto.randomUUID(),partner:String(partnerName).slice(0,140),source:['flight','hotel','airline','agent','extra'].includes(source)?source:'flight'});
+ // A click is a recorded outbound navigation attempt, never a purchase or commission.
+ const payload=new Blob([body],{type:'application/json'});
+ if(navigator.sendBeacon?.('/api/track-referral',payload))return;
+ void fetch('/api/track-referral',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body}).catch(()=>{});
 }
 let teamData = [
   {name:'سارة أحمد', email:'sara@primetravel.com', role:'super_admin', roleLabel:'مدير عام', totp:true, last:'اليوم 09:20'},
@@ -5944,10 +5947,13 @@ function ledgerUnavailable(){return '<p>لم يتم الاتصال بسجل ال
 function ledgerStatus(){return affiliateReport?.coverage?.length?'آخر مزامنة موثقة: '+affiliateReport.coverage.map(x=>ledgerEsc(x.network)+' '+ledgerEsc(x.synced_at)).join(' · '):'لم تتم مزامنة تقارير الشبكات بعد؛ الأصفار لا تمثل إجمالي حسابات الشركاء.';}
 function ledgerTable(headers,rows){return '<div style="overflow-x:auto"><table class="data"><thead><tr>'+headers.map(h=>'<th>'+ledgerEsc(h)+'</th>').join('')+'</tr></thead><tbody>'+ (rows.length?rows.map(r=>'<tr>'+r.map(v=>'<td>'+ledgerEsc(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+headers.length+'">لا توجد سجلات في المصدر المتصل</td></tr>')+'</tbody></table></div>';}
 function commOverviewHTML(){if(!affiliateReport)return ledgerUnavailable();const r=affiliateReport;
-return '<div class="stat-grid"><div class="stat-card"><div class="lbl">النقرات المسجلة في قاعدة الموقع</div><div class="val">'+r.clicks+'</div></div><div class="stat-card"><div class="lbl">الحجوزات المقبولة في التقارير المستوردة</div><div class="val">'+r.bookings+'</div></div></div><p>'+ledgerStatus()+'</p>'+ledgerTable(['الشريك','النقرات المسجلة'],(r.clicksByPartner||[]).map(x=>[x.partner_name,x.clicks]))+commCommissionsHTML();}
+return '<div class="stat-grid"><div class="stat-card"><div class="lbl">محاولات الإحالة المسجلة في قاعدة الموقع</div><div class="val">'+r.clicks+'</div></div><div class="stat-card"><div class="lbl">الحجوزات المقبولة في التقارير المستوردة</div><div class="val">'+r.bookings+'</div></div></div><p>'+ledgerStatus()+'</p>'+ledgerTable(['الشريك','النقرات المسجلة'],(r.clicksByPartner||[]).map(x=>[x.partner_name,x.clicks]))+commCommissionsHTML();}
 function commUsageHTML(){return userStats?ledgerTable(['الحسابات','نشط خلال 24 ساعة','نشط خلال 30 يومًا'],[[userStats.total,userStats.dau,userStats.mau]]):ledgerUnavailable();}
-function commClicksHTML(){return affiliateReport?'<p>آخر 100 سجل؛ ليست دليلاً على إتمام الحجز أو تسجيل النقرة لدى الشريك.</p>'+ledgerTable(['الوقت','الشريك','السعر عند النقر','المعرف'],affiliateReport.recentClicks.map(r=>[r.created_at,r.partner_name,r.price+' '+r.currency,r.id])):ledgerUnavailable();}
-function commBookingsHTML(){return affiliateReport?'<p>'+ledgerStatus()+'</p>'+ledgerTable(['الشبكة','المرجع','الشريك','الحالة','المبلغ','العملة'],affiliateReport.transactions.filter(r=>r.transaction_type==='booking'&&['approved','paid'].includes(r.status)).map(r=>[r.network,r.transaction_id,r.partner_name,r.status,r.amount,r.currency])):ledgerUnavailable();}
+function commClicksHTML(){return affiliateReport?'<p>آخر 100 سجل؛ ليست دليلاً على إتمام الحجز أو تسجيل النقرة لدى الشريك.</p>'+ledgerTable(['الوقت','الشريك','السعر عند النقر','المعرف'],affiliateReport.recentClicks.map(r=>[r.created_at,r.partner_name,r.price==null||!r.currency?'—':r.price+' '+r.currency,r.id])):ledgerUnavailable();}
+function commBookingsHTML(){
+ if(!affiliateReport)return ledgerUnavailable();
+ return '<h3>الحجوزات المعتمدة لدى الشركاء</h3><p>'+ledgerStatus()+'</p>'+ledgerTable(['الشبكة','المرجع','الشريك','الحالة','المبلغ','العملة'],affiliateReport.transactions.filter(r=>r.transaction_type==='booking'&&['approved','paid'].includes(r.status)).map(r=>[r.network,r.transaction_id,r.partner_name,r.status,r.amount,r.currency]))+'<h3>حجوزات مُبلّغ عنها — للاختبار والمتابعة</h3><p>منفصلة عن تقارير الشركاء ولا تدخل في إجمالي الحجوزات المعتمدة أو العمولات أو النقرات.</p>'+ledgerTable(['الشريك','تاريخ الإبلاغ','المصدر','الحالة'],(affiliateReport.reportedBookings||[]).map(r=>[r.partner_name,r.reported_on,r.source,'إفادة صاحب الموقع — دون إسناد عمولة']));
+}
 function commCommissionsHTML(){return affiliateReport?'<p>'+ledgerStatus()+'</p>'+ledgerTable(['العملة','الحالة','المبلغ حسب التقرير','عدد المعاملات'],affiliateReport.amounts.map(r=>[r.currency,r.status,r.amount,r.transactions])):ledgerUnavailable();}
 function commPartnersHTML(onlyApproved=false){
  if(!commissionsUnlockedThisSession||!commissionsToken)return ledgerUnavailable();
@@ -6035,13 +6041,13 @@ const LEGAL_CONTENT = {
       ar: `<p>باستخدامك موقع PrimeTravel365 فإنك توافق على الشروط التالية:</p>
       <p><b>1. طبيعة الخدمة:</b> الموقع أداة بحث ومقارنة أسعار طيران وفنادق فقط، ولسنا وكالة سفر ولا طرفًا في عقد الحجز بينك وبين شريك الحجز.</p>
       <p><b>2. دقة الأسعار:</b> نبذل جهدًا لعرض أسعار قريبة من الواقع، لكن السعر النهائي الملزم هو ما يظهر لك على موقع الشريك عند إتمام الحجز فعليًا.</p>
-      <p><b>3. الروابط الخارجية:</b> بعض الروابط لدينا هي روابط إحالة/أفلييت — قد نحصل على عمولة من الشريك إذا أتممت حجزًا من خلالنا، وهذا لا يغيّر السعر الذي تدفعه.</p>
+      <p><b>3. الروابط الخارجية:</b> عند اختيار جهة الحجز تنتقل إلى موقع مستقل؛ راجع سعره النهائي وشروطه وسياسة الخصوصية قبل الدفع.</p>
       <p><b>4. المسؤولية:</b> لا نتحمل مسؤولية أي نزاع أو خلل يخص حجزًا تم على موقع طرف ثالث؛ التواصل بخصوص الحجز نفسه يكون مع ذلك الطرف مباشرة.</p>
       <p><b>5. التعديلات:</b> قد تُحدَّث هذه الشروط من وقت لآخر، ويُعتبر استمرارك في استخدام الموقع بعد التحديث موافقة على النسخة الجديدة.</p>`,
       en: `<p>By using PrimeTravel365 you agree to the following terms:</p>
       <p><b>1. Nature of service:</b> This site is a flight and hotel price search/comparison tool only — we are not a travel agency and not a party to the booking contract between you and the booking partner.</p>
       <p><b>2. Price accuracy:</b> We aim to show prices close to real market rates, but the final binding price is whatever appears on the partner's site when you actually complete the booking.</p>
-      <p><b>3. External links:</b> Some of our links are affiliate/referral links — we may earn a commission from the partner if you complete a booking through us; this does not change the price you pay.</p>
+      <p><b>3. External links:</b> Choosing a booking provider opens an independent website. Review its final price, terms and privacy policy before paying.</p>
       <p><b>4. Liability:</b> We are not responsible for any dispute or issue related to a booking made on a third-party site; communication about that booking should be with that third party directly.</p>
       <p><b>5. Changes:</b> These terms may be updated from time to time; continued use of the site after an update means you accept the new version.</p>`
     }
