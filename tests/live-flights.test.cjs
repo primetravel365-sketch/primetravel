@@ -66,3 +66,19 @@ test('preview rejects mismatched supplier pricing and distinguishes timeouts',as
   for(const [k,v] of Object.entries(env))if(v===undefined)delete process.env[k];else process.env[k]=v;
  }
 });
+
+test('carry-on baggage input must be within passengers with bag allowances',()=>{
+ assert.equal(validate({...q,bags:'3'},'2026-12-26').bags,'3');
+ for(const bags of ['4','-1','1.5','bad'])assert.equal(validate({...q,bags},'2026-12-26'),null);
+});
+test('baggage filter only confirms explicit free allowance, not unknown or paid bags',()=>{
+ const {baggageInfo}=handler;
+ assert.equal(baggageInfo(['1 free carry-on','1st checked bag: 187']).carryIncluded,true);
+ assert.equal(baggageInfo(['1 free carry-on','1st checked bag: 187']).checkedIncluded,false);
+ assert.equal(baggageInfo(['1 free checked bag']).checkedIncluded,true);
+ assert.equal(baggageInfo(['No checked bags']).checkedIncluded,false);
+ assert.deepEqual(baggageInfo(undefined),{details:[],carryIncluded:false,checkedIncluded:false});
+ const data=normalize({booking_options:[{together:{book_with:'Airline',price:1000,baggage_prices:['1 free carry-on','No checked bags']}}]},{...q,booking_token:'xyz='});
+ assert.equal(data.options[0].baggage.carryIncluded,true);
+ assert.equal(data.options[0].baggage.checkedIncluded,false);
+});

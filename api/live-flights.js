@@ -6,12 +6,13 @@ const LANGS = new Set(['ar','en','tr','fr','ur']);
 const tok = v => typeof v === 'string' && v.length <= 12000 && /^[A-Za-z0-9_+=/.-]+$/.test(v);
 function validate(q, today = new Date().toISOString().slice(0,10)) {
   const validDate = v => typeof v==='string' && DATE.test(v) && !isNaN(Date.parse(v+'T00:00:00Z')) && new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
-  const {origin,destination,departure_date,return_date='',currency='AED',lang='ar',cabin='1',adults='1',children='0',infants='0',departure_token='',booking_token=''} = q;
+  const {origin,destination,departure_date,return_date='',currency='AED',lang='ar',cabin='1',adults='1',children='0',infants='0',bags='0',departure_token='',booking_token=''} = q;
   if(!AIRPORT.test(origin||'') || !AIRPORT.test(destination||'') || origin===destination || !validDate(departure_date) || departure_date<today || (return_date && (!validDate(return_date)||return_date<departure_date))) return null;
   if(!CURRENCIES.has(currency)||!LANGS.has(lang)||!['1','2','3','4'].includes(cabin)) return null;
   if(![adults,children,infants].every(x=>typeof x==='string'&&/^[0-9]$/.test(x))||+adults<1||+infants>+adults||+adults + +children + +infants>9) return null;
+  if(typeof bags!=='string'||! /^[0-9]$/.test(bags)||+bags>+adults + +children)return null;
   if((departure_token && (!return_date||!tok(departure_token)))||(booking_token&&!tok(booking_token))||(departure_token&&booking_token))return null;
-  return {origin,destination,departure_date,return_date,currency,lang,cabin,adults,children,infants,departure_token,booking_token};
+  return {origin,destination,departure_date,return_date,currency,lang,cabin,adults,children,infants,bags,departure_token,booking_token};
 }
 function safeAction(r) {
   if(!r || typeof r.url!=='string') return null;
@@ -32,6 +33,14 @@ function safeLogo(value){
   if(typeof value!=='string')return '';
   try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='www.gstatic.com'&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/flights\/airline_logos\/[0-9]+px\/[A-Za-z0-9_-]+\.png$/.test(u.pathname)?u.href:'';}catch{return '';}
 }
+// Only explicit provider baggage statements; missing or ambiguous fields stay unknown.
+function baggageInfo(lines){
+  const details=Array.isArray(lines)?lines.filter(x=>typeof x==='string').slice(0,12).map(x=>x.slice(0,220)):[];
+  const text=details.join(' | ');
+  const carryIncluded=/(?:\b[1-9]\d* free carry-on\b|حقيبة(?: يد| مقصورة)? مجانية|حقائب (?:يد|مقصورة) مجانية)/i.test(text);
+  const checkedIncluded=/(?:\b[1-9]\d* free checked bags?\b|\b(?:first|1st) checked bag(?: is|:)? free\b|حقيبة (?:مسجلة|مشحونة) مجانية|حقائب (?:مسجلة|مشحونة) مجانية)/i.test(text);
+  return {details,carryIncluded,checkedIncluded};
+}
 function normalize(data,q) {
   const base={source:'SerpApi / Google Flights',currency:q.currency,retrievedAt:new Date().toISOString()};
   if(q.booking_token){
@@ -41,7 +50,7 @@ function normalize(data,q) {
       const t=o.together;
       if(!t || typeof t.book_with!=='string'||!Number.isFinite(t.price)||t.price<=0)return [];
       const action=safeAction(t.booking_request);
-      return [{agent:t.book_with,price:t.price,action,referralStatus:action?'selected_offer':'unavailable',affiliateStatus:'unverified'}];
+      return [{agent:t.book_with,price:t.price,baggage:baggageInfo(t.baggage_prices),action,referralStatus:action?'selected_offer':'unavailable',affiliateStatus:'unverified'}];
     // A redirectable offer is more useful than a cheaper quote with no booking path.
     }).sort((a,b)=>Number(Boolean(b.action))-Number(Boolean(a.action))||a.price-b.price);
     return {...base,stage:'booking',options};
@@ -52,7 +61,7 @@ function normalize(data,q) {
     if(segments.some(s=>!s.from||!s.to||!s.depart||!s.arrive))return [];
     const start=q.departure_token?q.destination:q.origin, end=q.departure_token?q.origin:q.destination;
     if(segments[0].from!==start||segments.at(-1).to!==end)return [];
-    return [{price:f.price,duration:Number.isFinite(f.total_duration)?f.total_duration:null,segments,departure_token:tok(f.departure_token)?f.departure_token:'',booking_token:tok(f.booking_token)?f.booking_token:''}];
+    return [{price:f.price,baggage:baggageInfo(f.baggage_prices),duration:Number.isFinite(f.total_duration)?f.total_duration:null,segments,departure_token:tok(f.departure_token)?f.departure_token:'',booking_token:tok(f.booking_token)?f.booking_token:''}];
   }).filter(f=>q.return_date&&!q.departure_token?f.departure_token:f.booking_token).sort((a,b)=>a.price-b.price);
   return {...base,stage:q.return_date&&!q.departure_token?'outbound':q.return_date?'return':'one-way',flights};
 }
@@ -76,6 +85,7 @@ const handler=async(req,res)=>{
     const remaining=Number.isFinite(a.plan_searches_left)?a.plan_searches_left:a.total_searches_left;
     if(!Number.isFinite(remaining)||remaining<=15)return res.status(429).json({error:'quota_paused'});
     const p=new URLSearchParams({engine:'google_flights',api_key:key,departure_id:q.origin,arrival_id:q.destination,outbound_date:q.departure_date,type:q.return_date?'1':'2',currency:q.currency,hl:q.lang,gl:'ae',travel_class:q.cabin,adults:q.adults,children:q.children,infants_on_lap:q.infants});
+    if(+q.bags>0)p.set('bags',q.bags);
     if(q.return_date)p.set('return_date',q.return_date);
     if(q.departure_token)p.set('departure_token',q.departure_token);
     if(q.booking_token){p.set('booking_token',q.booking_token);p.set('no_cache','true');}
@@ -95,3 +105,5 @@ module.exports.validate=validate;
 module.exports.normalize=normalize;
 module.exports.safeAction=safeAction;
 module.exports.safeLogo=safeLogo;
+
+module.exports.baggageInfo=baggageInfo;
