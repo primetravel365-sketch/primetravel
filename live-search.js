@@ -117,7 +117,7 @@ else (() => {
   const flightTabs=$('sortTabs');
   // The source does not identify overnight layovers reliably. Do not offer that filter.
   $('fNoOvernight').closest('label').hidden=true;
-  flightAside.querySelectorAll('details.filter-group').forEach(d=>d.open=!!d.querySelector('.fStops,#airlineFilters'));
+  flightAside.querySelectorAll('details.filter-group').forEach(d=>{d.open=!!d.querySelector('.fStops,#airlineFilters,#priceRange');if(d.querySelector('#fNoOvernight'))d.hidden=true;});
   const css=node('style');
   css.textContent='.pt-live-root{display:grid;gap:14px;padding:16px 0 40px}.pt-live-card{border:1px solid var(--border);border-radius:14px;background:var(--card);padding:16px;display:grid;gap:10px}.pt-live-leg{border-top:1px solid var(--border);padding-top:10px;display:grid;gap:4px}.pt-live-leg small,.pt-live-note{color:var(--dim);font-size:12px}.pt-live-price{font-size:22px;font-weight:800;color:var(--gold-l)}.pt-live-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pt-live-root .btn{width:auto;justify-self:start}.pt-live-controls select{padding:9px;border:1px solid var(--border);background:var(--card);color:var(--text);border-radius:8px}.pt-live-status{padding:24px;border:1px dashed var(--border);border-radius:12px}.pt-preview-banner{padding:10px;text-align:center;background:var(--card2);color:var(--gold-l);font-weight:700}';
   css.textContent += '.pt-live-root{gap:7px;padding:0 0 30px}.pt-live-root .wego-card{margin-bottom:5px}.pt-live-root .wego-price-book-btn{cursor:pointer}.pt-live-root .wego-air{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}.pt-live-root .wego-air b{font-size:16px;color:var(--text)}.pt-live-root .wego-row{align-items:center}.pt-live-root .fc-time{flex:1 1 240px;min-width:0}.pt-live-root .fc-time .t{min-width:66px}.pt-live-root .wego-price>span{white-space:normal}.pt-live-root .pt-live-card{gap:5px;padding:12px}.pt-live-root .pt-live-card b{font-size:15px}.pt-live-root .pt-live-card .btn{font-size:12px;padding:8px 12px}.pt-live-selected{margin-bottom:12px}.pt-live-selected .wego-card{border-color:var(--gold)}.pt-live-root .hotel-card{margin-bottom:5px}.pt-live-root .hotel-info b{font-size:18px}.pt-live-root .hotel-price-box strong{font-size:22px;color:var(--gold-l)}';
@@ -301,6 +301,38 @@ else (() => {
   @media(max-width:1050px){.pt-compare-card{grid-template-columns:minmax(0,1fr) 150px}.pt-compare-leg{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:5px}.pt-compare-fare{grid-column:1/-1;display:flex;align-items:baseline;gap:7px;justify-content:flex-end}.pt-compare-body{padding:10px}}
   @media(max-width:760px){.pt-compare-card{grid-template-columns:minmax(0,1fr)}.pt-compare-total{border-inline-start:0;border-top:1px solid var(--border);grid-template-columns:1fr 1fr;text-align:start;align-items:center;padding:12px;gap:5px 10px}.pt-compare-total .btn{grid-column:2;grid-row:1/4}.pt-compare-total .btn-ghost{grid-column:1/-1;grid-row:auto}.pt-compare-total>small:last-child{grid-column:1/-1}.pt-compare-intro h2{font-size:17px}.pt-builder-directions{display:flex;gap:6px}.pt-builder-directions .btn{flex:1}.pt-builder-columns>.pt-split-column:not(.pt-builder-active){display:none}.pt-builder-columns{grid-template-columns:1fr}}
   @media(max-width:380px){.pt-compare-leg{grid-template-columns:minmax(0,1fr)}.pt-compare-fare{justify-content:space-between}.pt-compare-route{margin:5px 0}}
+`;
+  css.textContent += `
+  /* Results-first layout: preserve homepage features, remove redundant result chrome. */
+  body:has(#resultsPage.open) .ticker-bar{display:none}
+  html:has(#resultsPage.open)>div:has(>a[href='javascript:location.reload()']){display:none!important}
+  body:has(#resultsPage.open) #siteMaintenanceBanner{font-size:11px!important;padding:4px 30px!important}
+  body:has(#resultsPage.open) .flight-tools-col{display:none!important}
+  #resultsPage .results-head{padding:5px 0 5px;margin-bottom:8px;border-bottom:0}
+  #resultsPage .results-head-top{margin:0 0 5px;gap:4px}
+  #resultsPage .results-head-top .back-link{padding:5px 10px;font-size:11px;line-height:1.4;box-shadow:none}
+  #resultsPage #btnHomeFromResults{display:none}
+  #resultsPage .results-summary{display:none}
+  #resultsPage .pt-search-bar{margin:0 0 4px;padding:8px;gap:6px}
+  #resultsPage #resultsFlightsDisclaimer{margin:0;padding:3px 6px;font-size:10px;border:0;background:transparent;color:var(--dim)}
+  #resultsPage .results-layout{align-items:start;gap:12px}
+  #resultsPage .sort-tabs{gap:5px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 5px}
+  #resultsPage .sort-tab{padding:5px 8px;min-width:0;font-size:12px;border-radius:7px}
+  #resultsPage .sort-tab-price{font-size:12px}
+  #resultsPage .pt-compare-nav{margin:0 0 4px;padding:3px}
+  #resultsPage .pt-compare-nav .btn{min-height:33px;padding:5px 8px}
+  #resultsPage .flight-group-title{margin:5px 0}
+  #resultsPage:has(.pt-compare-intro) .flight-group-title{display:none}
+  #resultsPage .pt-compare-intro{padding:0 0 2px}.pt-compare-intro>div{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  #resultsPage .pt-compare-intro h2{font-size:17px}
+  #resultsPage .pt-compare-info{padding:5px 8px}
+  #resultsPage .pt-compare-card{border-radius:12px}
+  #resultsPage .pt-compare-body{padding:6px 12px}
+  #resultsPage .pt-compare-leg{padding:8px 0}
+  #resultsPage .pt-compare-total{padding:10px}
+  #resultsPage .filters h4{margin-bottom:5px}
+  #resultsPage .filters .pt-baggage-filter{padding:5px 0}
+  @media(max-width:760px){#resultsPage .pt-search-bar{gap:5px;padding:7px}#resultsPage .results-layout{grid-template-columns:minmax(0,1fr)}#resultsPage .pt-compare-nav .btn{flex:1 1 90px;font-size:11px}#resultsPage .pt-compare-intro>div{display:grid;gap:2px}}
 `;
   document.head.append(css);
   const searchBar=node('form',null,'pt-search-bar');searchBar.setAttribute('aria-label','Flight search');
@@ -577,14 +609,14 @@ else (() => {
     function point(code,at){const x=node('div',null,'pt-compare-point');x.append(node('strong',timeText(at)),node('span',code),node('small',shortDate(at)));return x;}
     const mid=node('div',null,'pt-compare-mid');mid.append(node('span',durationText(f.duration)||'—'),node('div',null,'pt-compare-track'),node('small',f.segments.length===1?label('مباشرة','Nonstop'):f.segments.slice(0,-1).map(t=>t.to).join(' · ')+' / '+(f.segments.length-1)+' '+label('توقف','stop(s)')));
     route.append(point(a.from,a.depart),mid,point(b.to,b.arrive));
-    const fare=node('div',null,'pt-compare-fare');if(shared)fare.append(node('small',label('ضمن سعر التذكرة','Included in ticket')));else fare.append(node('small',label('سعر الرحلة','Flight fare')),node('strong',money(f.price)),node('small',perPerson(f.price)));
+    const fare=node('div',null,'pt-compare-fare');if(shared)fare.append(node('small',label('ضمن سعر التذكرة','Included in ticket')));else fare.append(node('small',label('سعر الاتجاه للجميع','Leg total for all')),node('strong',money(f.price)),node('small',perPerson(f.price)));
     row.append(carrier,route,fare);return row;
   }
   function renderPairList(container,lists,ranked){
     const pairs=PrimeTravelRank.comparisonList(lists.out,lists.ret,sort,name=>pending.carrierInfo(name).key);
     const intro=node('div',null,'pt-compare-intro'),stats=node('div');
     stats.append(node('h2',cityName(query.origin)+' ⇄ '+cityName(query.destination)),node('small',lists.out.length+' '+label('رحلة ذهاب','outbound flights')+' · '+lists.ret.length+' '+label('رحلة عودة','return flights')+' · '+pairs.length+' '+label('تركيبة ممكنة','possible combinations')));
-    const build=btn(label('كوّن رحلتك','Build your trip'),()=>{splitView='builder';paint();});build.className='btn btn-ghost';intro.append(stats,build);container.append(intro);
+    intro.append(stats);container.append(intro);
     const note=node('div',null,'pt-compare-info');note.append(node('span',label('الأسعار للتذاكر المستقلة، يمكنك اختيار شركتين مختلفتين.','Separate-ticket fares; mix airlines freely.')));
     const joint=sharedPreview?.pairs?.slice().sort((a,b)=>a.ret.price-b.ret.price)[0];
     if(joint){const j=btn(label('تذكرة واحدة من ','Single ticket from ')+money(joint.ret.price),()=>{splitView='joint';paint();});j.className='btn btn-ghost';note.append(j);}

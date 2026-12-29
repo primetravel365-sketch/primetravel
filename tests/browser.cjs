@@ -31,7 +31,7 @@ assert.equal(await page.locator('.pt-compare-card').count(),4);
 assert.equal(await page.locator('.pt-compare-leg').count(),8);
 assert.equal(await page.locator('.pt-compare-card').filter({hasText:'مصر للطيران'}).filter({hasText:'العربية للطيران'}).count(),2);
 assert.match(await page.locator('.pt-compare-card').first().innerText(),/متوسط للفرد/);
-await page.getByRole('button',{name:'كوّن رحلتك'}).click();
+await page.getByRole('button',{name:'اختيار كل رحلة على حدة'}).click();
 assert.equal(await page.locator('.pt-split-card').count(),4);
 await page.locator('.pt-split-column').nth(0).getByText('العربية للطيران · Air Arabia',{exact:true}).locator('xpath=ancestor::article').getByRole('button',{name:'اختيار'}).click();
 await page.locator('.pt-split-column').nth(1).getByText('مصر للطيران · EgyptAir',{exact:true}).locator('xpath=ancestor::article').getByRole('button',{name:'اختيار'}).click();
