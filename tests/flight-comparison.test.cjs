@@ -31,3 +31,22 @@ test('compact list covers all independent combinations, diverse first and strict
  assert.equal(rank.comparisonList(out,ret,'fastest')[0].minutes,130);
  assert.deepEqual(rank.comparisonList(out,[]),[]);
 });
+test('cross-card selection preserves opposite leg, replaces only same direction, and totals only a complete pair',()=>{
+ const a=f(650,200,'Air Arabia'),b=f(750,220,'EgyptAir'),c=f(700,200,'Air Arabia'),d=f(800,220,'EgyptAir');
+ let selected={out:null,ret:null};
+ selected=rank.selectLeg(selected,'out',a,true);
+ assert.equal(rank.selectionTotal(selected),null);
+ selected=rank.selectLeg(selected,'ret',d,true);
+ assert.equal(rank.selectionTotal(selected),1450);
+ assert.equal(selected.out,a);assert.equal(selected.ret,d);
+ selected=rank.selectLeg(selected,'out',b,true);
+ assert.equal(rank.selectionTotal(selected),1550);
+ assert.equal(selected.ret,d);
+ selected=rank.selectLeg(selected,'out',a,false);
+ assert.equal(selected.out,b); // unchecking an unrelated repeated quote must not clear the current one
+ selected=rank.selectLeg(selected,'ret',c,true);
+ assert.equal(rank.selectionTotal(selected),1450);
+ selected=rank.selectLeg(selected,'ret',c,false);
+ assert.equal(rank.selectionTotal(selected),null);assert.equal(selected.out,b);
+ assert.equal(rank.selectLeg(selected,'unexpected',a,true),selected);
+});
