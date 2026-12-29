@@ -1,3 +1,4 @@
+const {searchEnabled,reserveSearch}=require('../lib/production');
 // Protected preview only: no fabricated properties, rates, stars or room offers.
 const validDate = v => typeof v==='string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v+'T00:00:00Z')) && new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 function validate(q,today=new Date().toISOString().slice(0,10)){
@@ -17,10 +18,11 @@ function normalize(data,q){
 module.exports=async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='GET')return res.status(405).json({error:'method_not_allowed'});
-  if(process.env.VERCEL_ENV!=='preview'||process.env.HOTELS_LIVE_ENABLED!=='true')return res.status(503).json({error:'preview_disabled'});
+  if(!searchEnabled('HOTELS_LIVE_ENABLED'))return res.status(503).json({error:'preview_disabled'});
   const q=validate(req.query||{});if(!q)return res.status(400).json({error:'invalid_search'});
   const key=process.env.SERPAPI_KEY;if(!key)return res.status(503).json({error:'provider_not_configured'});
   try{
+    if(!await reserveSearch())return res.status(429).json({error:'quota_paused'});
     const quota=await fetch('https://serpapi.com/account.json?'+new URLSearchParams({api_key:key}),{signal:AbortSignal.timeout(6000)});
     if(!quota.ok)return res.status(503).json({error:'quota_unavailable'});
     const a=await quota.json(),left=Number.isFinite(a.plan_searches_left)?a.plan_searches_left:a.total_searches_left;
