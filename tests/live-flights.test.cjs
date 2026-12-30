@@ -99,3 +99,9 @@ test('Qatar-only supplemental searches are restricted to one-way QR and use actu
  assert.equal(result.flights.length,1);assert.equal(result.flights[0].price,400);
  assert.deepEqual(normalize({},one).flights,[]);
 });
+
+test('focused round-trip carrier filter is bounded and cannot be attached to a booking token',()=>{
+ assert.equal(validate({...q,selected_carriers:'MS,QR'},'2026-12-26').selected_carriers,'MS,QR');
+ assert.equal(validate({...q,selected_carriers:'3L,EY',departure_token:'abc'},'2026-12-26').selected_carriers,'3L,EY');
+ for(const bad of [{selected_carriers:'QR,QR'},{selected_carriers:'99'},{selected_carriers:'QR,MS,3L,EY,G9'},{selected_carriers:'QR',booking_token:'abc'},{selected_carriers:'QR',return_date:''},{selected_carriers:'QR',include_airlines:'QR'}])assert.equal(validate({...q,...bad},'2026-12-26'),null);
+});
