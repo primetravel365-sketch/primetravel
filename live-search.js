@@ -625,6 +625,7 @@ else (() => {
     const filterRow=node('label',label('الأمتعة: ','Baggage: '),'pt-booking-bags');filterRow.append(filter);wrap.append(filterRow);
     const grid=node('div',null,'pt-provider-grid');wrap.append(grid);container.append(wrap);
     const hrefFor=p=>{try{let href=p.url;const registry=PARTNERS.find(x=>pending.match('flight',x.name)?.url===p.url||x.name===p.name);
+      if(p.name==='EaseMyTrip')href=pending.easeTestLink(query)||href;
       if(p.name==='MakeMyTrip'&&query.cabin==='1'&&registry?.urlFn)href=registry.urlFn(query.origin,query.destination,query.departure_date,query.return_date,{adults:+query.adults,children:+query.children,infants:+query.infants});
       const u=new URL(href);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}};
     function renderRow(panel,name,offer,url,official=false){
@@ -635,7 +636,7 @@ else (() => {
       if(offer){action.append(node('strong',money(offer.price),'pt-live-price'));priceDetail(action,offer.price);action.append(node('small',direct?label('إجمالي جميع المسافرين','Total for all travelers'):label('سعر مرجعي من المصدر','Reference quote'),'pt-live-note'));if(offer.baggage?.details?.length){const bag=node('div',null,'pt-bag-info');for(const line of offer.baggage.details)bag.append(node('div',line));info.append(bag);}}
       else action.append(node('small',label('تحقق من السعر لدى الموقع','Check price on website'),'pt-live-note'));
       if(direct)action.append(btn(query.return_date?label('احجز الذهاب والعودة','Book round trip'):label('احجز الآن','Book now'),()=>openAction(offer.action,offer.agent,offer.price)));
-      else if(url){const a=node('a',label('البحث لدى الموقع','Search on website'),'btn btn-ghost');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.addEventListener('click',()=>trackClick(name,0,official?'airline':'flight'));action.append(a);}
+      else if(url){const hasExactSearch=name==='EaseMyTrip'&&pending.easeTestLink(query)===url;const a=node('a',hasExactSearch?label('فتح نتائج البحث — تحقق من الرحلات والعملة','Open search results — verify flights and currency'):label('البحث لدى الموقع','Search on website'),'btn btn-ghost');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.addEventListener('click',()=>trackClick(name,0,official?'airline':'flight'));action.append(a);}
       else info.append(node('small',label('لا يوجد رابط مباشر لهذا السعر','No direct link for this fare'),'pt-live-note'));
       row.append(info,action);panel.append(row);
     }
@@ -1270,6 +1271,9 @@ else (() => {
         const card=node('article',null,'hotel-card'),info=node('div',null,'hotel-info'),price=node('div',null,'hotel-price-box');
         const value=new Intl.NumberFormat(currentLang==='ur'?'ur-PK':currentLang,{style:'currency',currency:hotelData.currency}).format(h.nightly);
         info.append(node('b',h.name));price.append(node('strong',value),node('span',label('لليلة','per night')));
+        const format=v=>new Intl.NumberFormat(currentLang==='ur'?'ur-PK':currentLang,{style:'currency',currency:hotelData.currency}).format(v);
+        const total=h.totalAfterTax??h.total;
+        if(Number.isFinite(total)&&total>0)price.append(node('small',(h.totalAfterTax!=null?label('إجمالي الإقامة شامل الضرائب والرسوم حسب المصدر: ','Stay total incl. taxes and fees per provider: '):label('إجمالي الإقامة من المصدر: ','Stay total from provider: '))+format(total),'pt-live-note'));
         if(h.rating!=null)info.append(node('small',label('التقييم من المصدر: ','Provider rating: ')+h.rating,'pt-live-note'));
         if(h.hotelClass)info.append(node('small',h.hotelClass,'pt-live-note'));
         if(h.website){const a=node('a',label('موقع الفندق — تحقق من التوافر','Hotel website — verify availability'),'btn btn-ghost');a.href=h.website;a.addEventListener('click',()=>trackClick(h.name,h.nightly,'hotel'));a.target='_blank';a.rel='noopener noreferrer';price.append(a);}
@@ -1288,7 +1292,7 @@ else (() => {
     try{
       const response=await fetch('/api/live-hotels?'+new URLSearchParams(hotelQuery),{signal:hotelAbort.signal});const result=await response.json();if(seq!==hotelSeq)return;
       if(!response.ok){hotelState=result.error==='quota_paused'?'quota':['preview_disabled','provider_not_configured'].includes(result.error)?'disabled':'error';}
-      else if(Array.isArray(result.properties)){hotelData=result;hotelState='ready';const r=$('hotelPriceRange');r.min=0;r.step=1;r.max=Math.max(1,...result.properties.map(h=>Math.ceil(h.nightly)));r.value=r.max;}else hotelState='error';
+      else if(result.currency===hotelQuery.currency&&Array.isArray(result.properties)){hotelData=result;hotelState='ready';const r=$('hotelPriceRange');r.min=0;r.step=1;r.max=Math.max(1,...result.properties.map(h=>Math.ceil(h.nightly)));r.value=r.max;}else hotelState='error';
     }catch{if(seq!==hotelSeq)return;hotelState='error';}
     paintHotel();
   }

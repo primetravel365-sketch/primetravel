@@ -10,3 +10,16 @@ test('uses only positive provider rates and real fields',()=>{
  assert.deepEqual(h.normalize({},q).properties,[]);
 });
 test('production remains disabled',async()=>{const before=process.env.VERCEL_ENV;process.env.VERCEL_ENV='production';let status,body;const res={setHeader(){},status(n){status=n;return this},json(x){body=x;return this}};try{await h({method:'GET',query:q},res);assert.equal(status,503);assert.equal(body.error,'preview_disabled')}finally{if(before===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=before}});
+
+test('hotel search echo must match all requested parameters before any quote is returned',()=>{
+ const p={engine:'google_hotels',q:q.city,currency:q.currency,check_in_date:q.checkin,check_out_date:q.checkout,adults:2,children:0};
+ assert.equal(h.matchesSearch({search_parameters:p},q),true);
+ for(const d of [{currency:'USD'},{check_in_date:'2027-07-05'},{check_out_date:'2027-07-09'},{adults:1},{children:1},{q:'Dubai'},{engine:'google_flights'}])assert.equal(h.matchesSearch({search_parameters:{...p,...d}},q),false);
+ assert.equal(h.matchesSearch({},q),false);
+});
+test('hotel totals are supplied only by the upstream source, not fabricated by multiplication',()=>{
+ const rate={name:'Test',rate_per_night:{extracted_lowest:100}};
+ const p=h.normalize({properties:[{...rate,total_rate:{extracted_lowest:413,extracted_after_taxes_fees:493}},{...rate}, {...rate,total_rate:{extracted_lowest:-10,extracted_after_taxes_fees:0}}]},q).properties;
+ assert.equal(p[0].total,413);assert.equal(p[0].totalAfterTax,493);
+ assert.equal(p[1].total,null);assert.equal(p[2].totalAfterTax,null);
+});

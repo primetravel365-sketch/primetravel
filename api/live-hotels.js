@@ -7,11 +7,16 @@ function validate(q,today=new Date().toISOString().slice(0,10)){
   return {city:city.trim(),checkin,checkout,adults,rooms,currency,lang};
 }
 function safeLink(v){try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port?u.href:null;}catch{return null;}}
+function matchesSearch(data,q){
+  const p=data?.search_parameters;
+  return p?.engine==='google_hotels'&&p.currency===q.currency&&p.check_in_date===q.checkin&&p.check_out_date===q.checkout&&String(p.adults)===q.adults&&Number(p.children??0)===0&&String(p.q).trim().toLowerCase()===q.city.toLowerCase();
+}
+const positive=v=>Number.isFinite(v)&&v>0?v:null;
 function normalize(data,q){
   const properties=(Array.isArray(data.properties)?data.properties:[]).flatMap(p=>{
     const rate=p.rate_per_night?.extracted_lowest;
     if(typeof p.name!=='string'||!p.name.trim()||!Number.isFinite(rate)||rate<=0)return [];
-    return [{name:p.name,nightly:rate,rating:Number.isFinite(p.overall_rating)?p.overall_rating:null,reviews:Number.isFinite(p.reviews)?p.reviews:null,hotelClass:typeof p.hotel_class==='string'?p.hotel_class:null,website:safeLink(p.link)}];
+    return [{name:p.name,nightly:rate,total:positive(p.total_rate?.extracted_lowest),totalAfterTax:positive(p.total_rate?.extracted_after_taxes_fees),rating:Number.isFinite(p.overall_rating)?p.overall_rating:null,reviews:Number.isFinite(p.reviews)?p.reviews:null,hotelClass:typeof p.hotel_class==='string'?p.hotel_class:null,website:safeLink(p.link)}];
   }).sort((a,b)=>a.nightly-b.nightly).slice(0,20);
   return {source:'SerpApi / Google Hotels',currency:q.currency,retrievedAt:new Date().toISOString(),properties};
 }
@@ -31,7 +36,8 @@ module.exports=async(req,res)=>{
     const response=await fetch('https://serpapi.com/search.json?'+params,{signal:AbortSignal.timeout(25000)});
     if(!response.ok)return res.status(response.status===429?429:502).json({error:'provider_unavailable'});
     const data=await response.json();if(data.error)return res.status(502).json({error:'provider_unavailable'});
+    if(!matchesSearch(data,q))return res.status(502).json({error:'provider_search_mismatch'});
     return res.status(200).json(normalize(data,q));
   }catch{return res.status(502).json({error:'provider_unavailable'});}
 };
-module.exports.validate=validate;module.exports.normalize=normalize;
+module.exports.validate=validate;module.exports.normalize=normalize;module.exports.matchesSearch=matchesSearch;
