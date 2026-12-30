@@ -397,7 +397,7 @@ else (() => {
   @media(max-width:760px){.pt-manual-selection{top:0;gap:5px;padding:7px}.pt-choice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pt-choice-amount{text-align:start}.pt-choice-amount strong{font-size:17px}.pt-choice-leg{padding:5px}.pt-choice-leg b{font-size:11px}.pt-choice-action>.btn{font-size:11px}.pt-choice-joint{font-size:11px}.pt-compare-carrier:has(.pt-leg-check) img{width:27px;height:27px}}
   @media(max-height:650px) and (max-width:760px){.pt-manual-selection{position:static}}
   /* The filter column has its own scroll viewport; page scrolling is unchanged. */
-  @media(min-width:901px){#resultsPage .results-layout>.filters{position:sticky;top:12px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:thin}}
+  @media(min-width:901px){#resultsPage .results-layout>.filters{position:sticky;top:12px;max-height:var(--pt-filter-height,calc(100vh - 24px));max-height:var(--pt-filter-height,calc(100dvh - 24px));box-sizing:border-box;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;scrollbar-width:thin}}
   @media(max-width:900px){#resultsPage .results-layout>.filters{position:static;top:auto;max-height:none;overflow:visible}}
   .pt-carrier-overview{display:grid;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;min-width:0}
   .pt-carrier-overview>h3{font-size:15px;color:var(--text);margin:0}
@@ -464,6 +464,22 @@ else (() => {
 `;
   css.textContent += '.pt-filter-select{width:100%;min-width:0;margin:6px 0 10px;padding:8px;border:1px solid var(--border);border-radius:8px;color:var(--text);background:var(--card);font:inherit;font-size:12px}#compareStrip + .price-disclaimer{display:none!important}:root[data-pt-theme] input[type=range]{accent-color:var(--blue)}';
   document.head.append(css);
+  // Use the visible space below the results header even before the column becomes sticky.
+  let filterFrame=0;
+  function fitFilterViewport(){
+    if(filterFrame)return;
+    filterFrame=requestAnimationFrame(()=>{
+      filterFrame=0;
+      if(!flightAside.getClientRects().length||window.innerWidth<=900)return;
+      const top=Math.max(12,flightAside.parentElement.getBoundingClientRect().top);
+      const height=Math.max(100,Math.floor(window.innerHeight-top-12));
+      flightAside.style.setProperty('--pt-filter-height',height+'px');
+    });
+  }
+  window.addEventListener('scroll',fitFilterViewport,{passive:true});
+  window.addEventListener('resize',fitFilterViewport,{passive:true});
+  if(typeof ResizeObserver==='function')new ResizeObserver(fitFilterViewport).observe(flightAside);
+
   // Cached calendar values are recorded provider fares, never synthesized. No data is shown as a dash.
   const calendarNotice=$('compareStrip')?.nextElementSibling;
   if(calendarNotice?.classList.contains('price-disclaimer'))calendarNotice.remove();
@@ -500,6 +516,7 @@ else (() => {
   const perPerson=v=>label('متوسط للفرد: ','Average per traveler: ')+money(v/travelers());
   function priceDetail(element,v){element.append(node('small',perPerson(v),'pt-live-note'));}
   function paint(){
+    fitFilterViewport();
     banner.replaceChildren();
     if(query?.return_date){if(!(bookingMode==='split'&&split?.offers))renderModeTabs();if(bookingMode==='split'){paintSplit();return;}}
     if(query&&!query.return_date){
