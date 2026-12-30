@@ -1276,7 +1276,7 @@ else (() => {
         if(Number.isFinite(total)&&total>0)price.append(node('small',(h.totalAfterTax!=null?label('إجمالي الإقامة شامل الضرائب والرسوم حسب المصدر: ','Stay total incl. taxes and fees per provider: '):label('إجمالي الإقامة من المصدر: ','Stay total from provider: '))+format(total),'pt-live-note'));
         if(h.rating!=null)info.append(node('small',label('التقييم من المصدر: ','Provider rating: ')+h.rating,'pt-live-note'));
         if(h.hotelClass)info.append(node('small',h.hotelClass,'pt-live-note'));
-        if(h.website){const a=node('a',label('موقع الفندق — تحقق من التوافر','Hotel website — verify availability'),'btn btn-ghost');a.href=h.website;a.addEventListener('click',()=>trackClick(h.name,h.nightly,'hotel'));a.target='_blank';a.rel='noopener noreferrer';price.append(a);}
+        if(h.website){const a=node('a',label('زيارة الموقع — تحقق من السعر والتوافر','Visit website — verify price and availability'),'btn btn-ghost');a.href=h.website;a.addEventListener('click',()=>trackClick(h.name,h.nightly,'hotel'));a.target='_blank';a.rel='noopener noreferrer';price.append(a);}
         card.append(info,price);hroot.append(card);
       }
     }

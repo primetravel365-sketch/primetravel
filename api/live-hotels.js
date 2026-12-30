@@ -6,7 +6,18 @@ function validate(q,today=new Date().toISOString().slice(0,10)){
   if(typeof city!=='string'||!city.trim()||city.length>100||!validDate(checkin)||!validDate(checkout)||checkin<today||checkout<=checkin||rooms!=='1'||!['1','2','3','4','5','6','7','8','9'].includes(adults)||!['AED','SAR','USD','EUR','EGP','TRY','KWD','QAR','GBP','INR','OMR','BHD','JOD','KRW','JPY','CNY','AUD','CAD','CHF','RUB','PKR','BDT','PHP','IDR','MYR','THB','ZAR','NGN','SGP'].includes(currency)||!['en','ar','fr','tr','ur'].includes(lang))return null;
   return {city:city.trim(),checkin,checkout,adults,rooms,currency,lang};
 }
-function safeLink(v){try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port?u.href:null;}catch{return null;}}
+function safeLink(v){
+  try{
+    const u=new URL(v);
+    if(u.protocol!=='https:'||u.username||u.password||u.port)return null;
+    // The source may supply another publisher's Booking.com tracking on a property URL.
+    // Retain the property and search details, never represent that tracking as ours.
+    if((u.hostname==='booking.com'||u.hostname.endsWith('.booking.com'))&&u.pathname.startsWith('/hotel/')){
+      for(const key of [...u.searchParams.keys()])if(['aid','label'].includes(key.toLowerCase())||key.toLowerCase().startsWith('utm_'))u.searchParams.delete(key);
+    }
+    return u.href;
+  }catch{return null;}
+}
 function matchesSearch(data,q){
   const p=data?.search_parameters;
   return p?.engine==='google_hotels'&&p.currency===q.currency&&p.check_in_date===q.checkin&&p.check_out_date===q.checkout&&String(p.adults)===q.adults&&Number(p.children??0)===0&&String(p.q).trim().toLowerCase()===q.city.toLowerCase();

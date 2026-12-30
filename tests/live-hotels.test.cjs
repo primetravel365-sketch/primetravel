@@ -23,3 +23,10 @@ test('hotel totals are supplied only by the upstream source, not fabricated by m
  assert.equal(p[0].total,413);assert.equal(p[0].totalAfterTax,493);
  assert.equal(p[1].total,null);assert.equal(p[2].totalAfterTax,null);
 });
+
+test('third-party tracking is not retained on Booking.com property search links',()=>{
+ const r=h.normalize({properties:[{name:'Example',rate_per_night:{extracted_lowest:100},link:'https://www.booking.com/hotel/eg/example.html?aid=123&label=foo&utm_source=other&checkin=2027-07-04'}]},q);
+ const u=new URL(r.properties[0].website);
+ assert.equal(u.searchParams.get('aid'),null);assert.equal(u.searchParams.get('label'),null);assert.equal(u.searchParams.get('utm_source'),null);
+ assert.equal(u.searchParams.get('checkin'),q.checkin);
+});
