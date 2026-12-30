@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('fs'),path=require('path'),assert=require('assert/strict');
-(async()=>{const root=path.resolve(__dirname,'..');let mode='disabled',bookingRequests=[];
+(async()=>{const root=path.resolve(__dirname,'..');let mode='disabled',bookingRequests=[],roundTripRequests=0;
 const server=http.createServer((req,res)=>{
  if(req.url==='/api/booking-priority'){res.statusCode=404;return res.end();}
  if(req.url.startsWith('/api/live-')){
@@ -8,6 +8,7 @@ const server=http.createServer((req,res)=>{
  const q=new URL(req.url,'http://local').searchParams;
  if(req.url.startsWith('/api/live-hotels'))return res.end(JSON.stringify({source:'Test fixture',currency:'AED',retrievedAt:new Date().toISOString(),properties:[{name:'Fixture Hotel',nightly:321,rating:4.2,website:'https://example.com'}]}));
  const base={source:'Test fixture',currency:'AED',retrievedAt:new Date().toISOString()};
+ if(q.get('return_date'))roundTripRequests++;
  if(q.has('selected_flights_json'))return res.end(JSON.stringify({...base,stage:'booking',options:[]}));
  if(q.has('booking_token')){bookingRequests.push([q.get('origin'),q.get('destination'),q.get('return_date'),q.get('booking_token')]);return res.end(JSON.stringify({...base,stage:'booking',options:[{agent:'Air Arabia',price:1400,baggage:{details:['1 free carry-on'],carryIncluded:true,checkedIncluded:false},referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}},{agent:'Mytrip',price:1410,baggage:{details:['1 free checked bag (23 kg)'],carryIncluded:false,checkedIncluded:true,checkedKg:23},referralStatus:'selected_offer',action:{kind:'selected_offer_redirect',url:'https://www.google.com/travel/clk/f',post_data:'a=b'}}]}));}
  if(!q.get('return_date')){const out=q.get('origin')==='AUH';return res.end(JSON.stringify({...base,stage:'one-way',flights:[{price:out?650:700,duration:200,booking_token:out?'out-a':'ret-a',segments:[out?{from:'AUH',to:'CAI',depart:'2027-07-04 12:00',arrive:'2027-07-04 14:00',airline:'Air Arabia',number:'G9 1',minutes:210}:{from:'CAI',to:'AUH',depart:'2027-09-01 12:00',arrive:'2027-09-01 16:20',airline:'Air Arabia',number:'G9 2',minutes:200}]},{price:out?750:800,duration:220,booking_token:out?'out-b':'ret-b',segments:[out?{from:'AUH',to:'CAI',depart:'2027-07-04 15:00',arrive:'2027-07-04 17:00',airline:'EgyptAir',number:'MS 1'}:{from:'CAI',to:'AUH',depart:'2027-09-01 17:00',arrive:'2027-09-01 21:00',airline:'EgyptAir',number:'MS 2'}]}]}));}
@@ -29,6 +30,8 @@ await page.locator('.pt-theme-picker').selectOption('white');await page.evaluate
 assert.equal(await page.locator('#resultsPage .pt-live-root').getByText('MakeMyTrip',{exact:true}).count(),1);
 mode='live';await page.locator('#backHome').click();await page.locator('#searchBtn').click();
 await page.locator('.pt-compare-card').first().waitFor();
+assert.equal(roundTripRequests,0,'No speculative round-trip provider requests before user chooses them');
+assert.doesNotMatch(await page.locator('[data-i18n=hero_p]').innerText(),/عشرات المصادر/);
 // A separate airline overview exposes carriers even when repeated cheap pairs
 // dominate the main list. Both directions still share the same selection.
 const airlineOverview=page.locator('.pt-carrier-overview');
