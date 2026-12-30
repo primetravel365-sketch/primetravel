@@ -105,3 +105,14 @@ test('focused round-trip carrier filter is bounded and cannot be attached to a b
  assert.equal(validate({...q,selected_carriers:'3L,EY',departure_token:'abc'},'2026-12-26').selected_carriers,'3L,EY');
  for(const bad of [{selected_carriers:'QR,QR'},{selected_carriers:'99'},{selected_carriers:'QR,MS,3L,EY,G9'},{selected_carriers:'QR',booking_token:'abc'},{selected_carriers:'QR',return_date:''},{selected_carriers:'QR',include_airlines:'QR'}])assert.equal(validate({...q,...bad},'2026-12-26'),null);
 });
+test('pinned exact selection accepts only matching route and echo; rejects mixed or separate booking',()=>{
+ const {validate,normalize}=require('../api/live-flights');
+ const q={origin:'AUH',destination:'CAI',departure_date:'2027-07-04',return_date:'2027-09-01'};
+ const selected={outbound:[{flight_number:'3L424',departure_id:'AUH',arrival_id:'CAI',date:q.departure_date}],return:[{flight_number:'MS915',departure_id:'CAI',arrival_id:'AUH',date:q.return_date}]};
+ const query=validate({...q,selected_flights_json:JSON.stringify(selected)},'2026-12-30');
+ assert.ok(query);assert.equal(validate({...q,selected_flights_json:JSON.stringify(selected),booking_token:'abc'},'2026-12-30'),null);
+ assert.equal(validate({...q,selected_flights_json:JSON.stringify({...selected,return:[{...selected.return[0],departure_id:'DXB'}]})},'2026-12-30'),null);
+ const offer={together:{book_with:'Seller',price:1000,booking_request:{url:'https://www.google.com/travel/clk/f',post_data:'a=b'}}};
+ assert.equal(normalize({booking_options:[offer]},query).options.length,0);
+ assert.equal(normalize({search_parameters:{selected_flights_json:selected},booking_options:[offer,{...offer,separate_tickets:true}]},query).options.length,1);
+});

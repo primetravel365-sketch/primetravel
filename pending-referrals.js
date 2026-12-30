@@ -86,5 +86,20 @@
     }
     return {carriers:[...map.values()],other:options.filter(o=>!used.has(o))};
   }
-  return {partition,listPending,match,getPartners,easeTestLink,carrierInfo,carrierOffers};
+  // Confirmed prices only. Unpriced search links never appear as priced offers.
+  function bookingRows(options,registry,ready=[]){
+    const preferred=new Set(ready.map(canonical)),rows=new Map();
+    for(const p of registry||[])if(p?.name)rows.set(canonical(p.name),{name:p.name,url:p.url,offer:null});
+    for(const o of options||[]){
+      if(!o?.agent||!Number.isFinite(o.price)||o.price<=0)continue;
+      const k=canonical(o.agent),prior=rows.get(k)||{name:o.agent,url:null,offer:null};
+      const direct=o.referralStatus==='selected_offer'&&o.action?.kind==='selected_offer_redirect';
+      // Prefer an actionable quote over an unlinked reference quote for the same seller.
+      const old=prior.offer,oldDirect=old?.referralStatus==='selected_offer'&&old?.action?.kind==='selected_offer_redirect';
+      if(!old||(direct&&!oldDirect)||(direct===!!oldDirect&&o.price<old.price))prior.offer=o;
+      rows.set(k,prior);
+    }
+    return [...rows.values()].sort((a,b)=>Number(preferred.has(canonical(b.name)))-Number(preferred.has(canonical(a.name)))||(a.offer?.price??Infinity)-(b.offer?.price??Infinity)||a.name.localeCompare(b.name,'en'));
+  }
+  return {partition,listPending,match,getPartners,easeTestLink,carrierInfo,carrierOffers,bookingRows};
 });

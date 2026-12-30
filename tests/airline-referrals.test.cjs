@@ -40,3 +40,15 @@ test('Qatar has an official pending route and all known aliases match',()=>{
  assert.equal(p.status,'pending');assert.equal(p.url,'https://www.qatarairways.com/');
  for(const name of ['QR','القطرية','الخطوط الجوية القطرية','Qatar Airways'])assert.equal(carrierInfo(name).key,'qatarairways');
 });
+test('booking providers order verified first then real price then unpriced, deduplicated',()=>{
+ const {bookingRows}=require('../pending-referrals');
+ const rows=bookingRows([{agent:'Mytrip',price:200},{agent:'Gotogate',price:100},{agent:'Other',price:50}],[{name:'MyTrip',url:'https://ae.mytrip.com'},{name:'Unpriced'}],['Mytrip']);
+ assert.deepEqual(rows.map(r=>r.name),['MyTrip','Other','Gotogate','Unpriced']);
+ assert.equal(rows.at(-1).offer,null);
+});
+test('priority read fails closed and selects only verified names',async()=>{
+ const {verifiedNames}=require('../api/booking-priority');
+ assert.deepEqual(await verifiedNames(async()=>({ok:false}),'test'),[]);
+ const result=await verifiedNames(async url=>{const p=new URL(url).searchParams;assert.equal(p.get('attribution_verified'),'eq.true');assert.equal(p.get('selected_offer_approved'),'eq.true');assert.equal(p.get('select'),'name');return {ok:true,json:async()=>[{name:'MyTrip'},{name:'MyTrip'}]};},'test');
+ assert.deepEqual(result,['MyTrip']);
+});

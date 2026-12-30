@@ -7,7 +7,7 @@ const LANGS = new Set(['ar','en','tr','fr','ur']);
 const tok = v => typeof v === 'string' && v.length <= 12000 && /^[A-Za-z0-9_+=/.-]+$/.test(v);
 function validate(q, today = new Date().toISOString().slice(0,10)) {
   const validDate = v => typeof v==='string' && DATE.test(v) && !isNaN(Date.parse(v+'T00:00:00Z')) && new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
-  const {origin,destination,departure_date,return_date='',currency='AED',lang='ar',cabin='1',adults='1',children='0',infants='0',bags='0',departure_token='',booking_token='',include_airlines='',selected_carriers=''} = q;
+  const {origin,destination,departure_date,return_date='',currency='AED',lang='ar',cabin='1',adults='1',children='0',infants='0',bags='0',departure_token='',booking_token='',include_airlines='',selected_carriers='',selected_flights_json=''} = q;
   if(!AIRPORT.test(origin||'') || !AIRPORT.test(destination||'') || origin===destination || !validDate(departure_date) || departure_date<today || (return_date && (!validDate(return_date)||return_date<departure_date))) return null;
   if(!CURRENCIES.has(currency)||!LANGS.has(lang)||!['1','2','3','4'].includes(cabin)) return null;
   if(![adults,children,infants].every(x=>typeof x==='string'&&/^[0-9]$/.test(x))||+adults<1||+infants>+adults||+adults + +children + +infants>9) return null;
@@ -19,7 +19,20 @@ function validate(q, today = new Date().toISOString().slice(0,10)) {
     const codes=selected_carriers.split(',');
     if(codes.length>4||new Set(codes).size!==codes.length||codes.some(c=>!/^(?![0-9]{2}$)[A-Z0-9]{2}$/.test(c)))return null;
   }
-  return {origin,destination,departure_date,return_date,currency,lang,cabin,adults,children,infants,bags,departure_token,booking_token,include_airlines,selected_carriers};
+  let pinned='';
+  if(selected_flights_json){
+    if(typeof selected_flights_json!=='string'||selected_flights_json.length>4000||departure_token||booking_token||include_airlines||selected_carriers||!return_date)return null;
+    try{
+      const v=JSON.parse(selected_flights_json);
+      if(!v||Object.keys(v).sort().join(',')!=='outbound,return')return null;
+      for(const [leg,start,end,date] of [[v.outbound,origin,destination,departure_date],[v.return,destination,origin,return_date]]){
+        if(!Array.isArray(leg)||!leg.length||leg.length>6||leg[0].departure_id!==start||leg.at(-1).arrival_id!==end||leg[0].date!==date)return null;
+        if(leg.some((x,i)=>!x||Object.keys(x).sort().join(',')!=='arrival_id,date,departure_id,flight_number'||!AIRPORT.test(x.departure_id)||!AIRPORT.test(x.arrival_id)||!/^(?![0-9]{2})[A-Z0-9]{2}[0-9]{1,4}$/.test(x.flight_number)||!validDate(x.date)||(i>0&&(x.departure_id!==leg[i-1].arrival_id||x.date<leg[i-1].date))))return null;
+      }
+      pinned=JSON.stringify(v);
+    }catch{return null;}
+  }
+  return {origin,destination,departure_date,return_date,currency,lang,cabin,adults,children,infants,bags,departure_token,booking_token,include_airlines,selected_carriers,...(pinned?{selected_flights_json:pinned}:{})};
 }
 function safeAction(r) {
   if(!r || typeof r.url!=='string') return null;
@@ -58,7 +71,11 @@ function baggageInfo(lines){
 }
 function normalize(data,q) {
   const base={source:'SerpApi / Google Flights',currency:q.currency,retrievedAt:new Date().toISOString()};
-  if(q.booking_token){
+  if(q.booking_token||q.selected_flights_json){
+    // Pinned quotes are only accepted with an exact structured echo from the provider.
+    if(q.selected_flights_json){
+      try{const parse=v=>typeof v==='string'?JSON.parse(v):v;const key=v=>JSON.stringify(['outbound','return'].map(k=>v[k].map(x=>[x.flight_number,x.departure_id,x.arrival_id,x.date])));if(key(parse(data.search_parameters?.selected_flights_json))!==key(parse(q.selected_flights_json)))return {...base,stage:'booking',options:[]};}catch{return {...base,stage:'booking',options:[]};}
+    }
     const options=(Array.isArray(data.booking_options)?data.booking_options:[]).flatMap(o=>{
       // Do not pretend separate tickets are a single bookable offer.
       if(o.separate_tickets)return [];
@@ -107,6 +124,7 @@ const handler=async(req,res)=>{
     if(q.return_date)p.set('return_date',q.return_date);
     if(q.departure_token)p.set('departure_token',q.departure_token);
     if(q.booking_token){p.set('booking_token',q.booking_token);p.set('no_cache','true');}
+    if(q.selected_flights_json){p.set('selected_flights_json',q.selected_flights_json);p.set('no_cache','true');}
     phase='search';
     const response=await fetch('https://serpapi.com/search.json?'+p,{signal:AbortSignal.timeout(25000)});
     if(!response.ok)return failure(response.status===429?429:502,response.status===429?'provider_rate_limited':'provider_unavailable',phase,response.status);
