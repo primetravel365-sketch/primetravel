@@ -95,3 +95,23 @@ test('airline and nonstop/transit filters combine with price and support multipl
  const quotes=[{out:direct,ret:{...transit,price:500}},{out:transit,ret:{...direct,price:350}}];
  assert.deepEqual(rank.jointOrder(quotes).map(p=>p.ret.price),[350,500]);
 });
+
+test('a missing exact Qatar leg triggers one focused round-trip search and matches both exact flights',async()=>{
+ const leg=(number,from,to,day,extra={})=>({price:500,segments:[{number,from,to,depart:day+' 12:00',arrive:day+' 15:00'}],...extra});
+ const q={origin:'AUH',destination:'CAI',departure_date:'2027-07-04',return_date:'2027-09-01',adults:'2',currency:'AED'};
+ const out=leg('QR 1055','AUH','CAI',q.departure_date),ret=leg('MS 914','CAI','AUH',q.return_date);
+ const calls=[];
+ const load=async(params,stage)=>{calls.push({params,stage});if(stage==='outbound')return {flights:[{...out,departure_token:'joint-out'}]};
+ return {flights:[leg('MS 915','CAI','AUH',q.return_date,{booking_token:'wrong'}),{...ret,booking_token:'joint-ret',price:800}]};};
+ const match=await rank.exactCombined(q,out,ret,load,{outbound:{flights:[]}});
+ assert.equal(calls.length,2);assert.equal(calls[0].params.selected_carriers,'MS,QR');assert.equal(calls[1].params.selected_carriers,'MS,QR');
+ assert.equal(rank.roundTripBookingQuery(q,out,ret,match).booking_token,'joint-ret');
+ assert.equal(await rank.exactCombined(q,out,ret,async(p,stage)=>stage==='outbound'?{flights:[{...out,departure_token:'joint-out'}]}:{flights:[leg('MS 915','CAI','AUH',q.return_date,{booking_token:'wrong'})]},{outbound:{flights:[]}}),null);
+ assert.equal(rank.selectedCarrierCodes({...out,segments:[{number:'invalid'}]},ret),'');
+});
+test('a cached exact pair does not consume extra searches',async()=>{
+ const out={price:100,departure_token:'out',segments:[{number:'3L 123',from:'AUH',to:'CAI',depart:'2027-07-04 10:00',arrive:'2027-07-04 14:00'}]};
+ const ret={price:200,booking_token:'round',segments:[{number:'EY 123',from:'CAI',to:'AUH',depart:'2027-09-01 10:00',arrive:'2027-09-01 14:00'}]};
+ const match=await rank.exactCombined({},out,ret,()=>{throw Error('Unexpected provider call')},{outbound:{flights:[out]},returns:new Map([['out',{flights:[ret]}]])});
+ assert.equal(match.ret,ret);
+});
