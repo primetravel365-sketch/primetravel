@@ -69,7 +69,7 @@
   ];
   function carrierInfo(name){
     const key=canonical(name),g=carrierGroups.find(x=>x[2].some(n=>canonical(n)===key));
-    return g?{key:canonical(g[0]),name:String(name),url:g[1]}:{key,name:String(name),url:null};
+    return g?{key:canonical(g[0]),canonicalName:g[0],name:String(name),url:g[1]}:{key,name:String(name),url:null};
   }
   function carrierOffers(flights,options=[]){
     const map=new Map();
