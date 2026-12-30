@@ -72,12 +72,41 @@ const PrimeTravelRank=(()=>{
     if(!Array.isArray(f?.segments)||!f.segments.length||f.segments.some(s=>![s.number,s.from,s.to,s.depart,s.arrive].every(x=>typeof x==='string'&&x.trim())))return null;
     return f.segments.map(s=>[s.number,s.from,s.to,s.depart,s.arrive].join('|')).join(';');
   }
+  // A freshly returned exact itinerary is required, not a similar flight or two one-way offers.
+  function selectedCarrierCodes(out,ret){
+    const segments=[...(out?.segments||[]),...(ret?.segments||[])];
+    if(!segments.length)return '';
+    const codes=segments.map(s=>String(s.number||'').trim().toUpperCase().match(/^((?![0-9]{2})[A-Z0-9]{2})\s*[0-9]{1,4}$/)?.[1]);
+    if(codes.some(c=>!c))return '';
+    const list=[...new Set(codes)].sort();
+    return list.length<=4?list.join(','):'';
+  }
+  async function exactCombined(q,out,ret,load,cache={}){
+    const keyOut=itineraryKey(out),keyRet=itineraryKey(ret);
+    if(!keyOut||!keyRet)return null;
+    async function check(j,base,returnsCache){
+      let match=null;
+      const candidates=(j.flights||[]).filter(f=>f.departure_token&&itineraryKey(f)===keyOut).slice(0,2);
+      for(const f of candidates){
+        const returns=returnsCache?.get(f.departure_token)||await load({...base,departure_token:f.departure_token},'return');
+        const r=(returns.flights||[]).filter(x=>x.booking_token&&itineraryKey(x)===keyRet&&eligible(x)).sort((a,b)=>a.price-b.price)[0];
+        if(r&&(!match||r.price<match.ret.price))match={out:f,ret:r,data:returns};
+      }
+      return match;
+    }
+    const normal=await check(cache.outbound||await load(q,'outbound'),q,cache.returns);
+    if(normal)return normal;
+    const selected_carriers=selectedCarrierCodes(out,ret);
+    if(!selected_carriers)return null;
+    const focused={...q,selected_carriers};
+    return check(await load(focused,'outbound'),focused,null);
+  }
   function roundTripBookingQuery(q,out,ret,pair){
     if(!q?.return_date||!itineraryKey(out)||!itineraryKey(ret)||!pair?.out?.departure_token||!pair?.ret?.booking_token)return null;
     if(itineraryKey(out)!==itineraryKey(pair.out)||itineraryKey(ret)!==itineraryKey(pair.ret))return null;
     const first=out.segments[0],last=out.segments.at(-1),back=ret.segments[0],end=ret.segments.at(-1);
     if(first.from!==q.origin||last.to!==q.destination||back.from!==q.destination||end.to!==q.origin||first.depart?.slice(0,10)!==q.departure_date||back.depart?.slice(0,10)!==q.return_date)return null;
-    const {departure_token,booking_token,...base}=q;
+    const {departure_token,booking_token,selected_carriers,include_airlines,...base}=q;
     return {...base,booking_token:pair.ret.booking_token};
   }
   function baggageMatches(o,filter){
@@ -100,7 +129,7 @@ const PrimeTravelRank=(()=>{
     const list=quotes.filter(p=>eligible(p.out)&&eligible(p.ret)).map(p=>({price:p.ret.price,duration:Number.isFinite(duration(p.out)+duration(p.ret))?duration(p.out)+duration(p.ret):null,segments:[...p.out.segments,...p.ret.segments],pair:p}));
     return order(list,mode).map(f=>f.pair);
   }
-  return {DEFAULT_SORT,order,pairs,comparisonList,carrierChoices,selectLeg,selectionTotal,itineraryKey,roundTripBookingQuery,baggageMatches,bestOffer,matchesFilters,jointOrder};
+  return {DEFAULT_SORT,order,pairs,comparisonList,carrierChoices,selectLeg,selectionTotal,itineraryKey,selectedCarrierCodes,exactCombined,roundTripBookingQuery,baggageMatches,bestOffer,matchesFilters,jointOrder};
 })();
 if(typeof module==='object'&&module.exports)module.exports=PrimeTravelRank;
 else (() => {
@@ -621,7 +650,7 @@ else (() => {
         row.append(info,action);airlineLinks.append(row);fallbackCount++;
       }
       direct.forEach(o=>renderOption(o,true));
-      if(fallbackCount){airlineLinks.open=!mixedRound&&!direct.length;panel.append(airlineLinks);}
+      if(fallbackCount){airlineLinks.open=!direct.length&&!carriers.some(c=>c.offers.length);panel.append(airlineLinks);}
       if(!direct.length&&!carriers.some(c=>c.offers.length))panel.append(node('p',query.return_date?label('لا يوجد رابط حجز مؤكد للرحلتين معًا من المصدر حاليًا.','No verified combined booking link from the source currently.'):rw(2),'pt-live-note'));
       if(unlinked.length){
         const details=node('details',null,'pt-more-partners');details.append(node('summary',rw(3)+' ('+unlinked.length+')'));panel.append(details);
@@ -912,16 +941,7 @@ else (() => {
     nav.append(prev,edit);container.append(nav);
   }
   async function findExactCombined(q,out,ret,signal){
-    const j=sharedPreview?.outbound||await loadQuote(q,'outbound',signal);
-    const keyOut=legKey(out),keyRet=legKey(ret);if(!keyOut||!keyRet)return null;
-    const matching=j.flights?.filter(f=>legKey(f)===keyOut)||[];
-    let match=null;
-    for(const f of matching.slice(0,2)){
-      const returns=sharedPreview?.returns?.get(f.departure_token)||await loadQuote({...q,departure_token:f.departure_token},'return',signal);
-      const r=returns.flights?.filter(x=>legKey(x)===keyRet).sort((a,b)=>a.price-b.price)[0];
-      if(r&&(!match||r.price<match.ret.price))match={out:f,ret:r,data:returns};
-    }
-    return match;
+    return PrimeTravelRank.exactCombined(q,out,ret,(params,expected)=>loadQuote(params,expected,signal),sharedPreview||{});
   }
   async function loadUnifiedBooking(knownPair=null){
     if(!split||split.offers)return;
