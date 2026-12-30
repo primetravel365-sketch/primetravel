@@ -33,3 +33,10 @@ test('Arabic provider names map to the official carrier without collapsing disti
  assert.equal(r.carriers[0].offers.length,1);
  assert.equal(r.carriers[0].url,'https://www.egyptair.com/');
 });
+
+test('Qatar has an official pending route and all known aliases match',()=>{
+ const {getPartners}=require('../pending-referrals.js');
+ const p=getPartners('flight').find(p=>p.name==='Qatar Airways');
+ assert.equal(p.status,'pending');assert.equal(p.url,'https://www.qatarairways.com/');
+ for(const name of ['QR','القطرية','الخطوط الجوية القطرية','Qatar Airways'])assert.equal(carrierInfo(name).key,'qatarairways');
+});
