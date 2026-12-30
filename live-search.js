@@ -682,9 +682,22 @@ else (() => {
     return {...query,origin:out?query.origin:query.destination,destination:out?query.destination:query.origin,departure_date:out?query.departure_date:query.return_date,return_date:''};
   }
   async function loadQuote(q,expected,signal){
-    const r=await fetch('/api/live-flights?'+new URLSearchParams(q),{signal}),j=await r.json();
-    if(!r.ok||j.currency!==q.currency||j.stage!==expected)throw new Error(j.error||'unavailable');
-    return j;
+    const deadline=Date.now()+65000;let token=null;
+    while(true){
+      const r=await fetch('/api/live-flights?'+new URLSearchParams(token?{...q,poll_token:token}:q),{signal}),j=await r.json();
+      if(r.status===202&&expected==='booking'&&j.stage==='waiting'&&j.currency===q.currency&&typeof j.poll_token==='string'&&j.poll_token.length<=130&&Date.now()<deadline){
+        token=j.poll_token;
+        await new Promise((resolve,reject)=>{
+          if(signal.aborted){reject(new DOMException('Aborted','AbortError'));return;}
+          const done=()=>{signal.removeEventListener('abort',stop);resolve();};
+          const stop=()=>{clearTimeout(timer);signal.removeEventListener('abort',stop);reject(new DOMException('Aborted','AbortError'));};
+          const timer=setTimeout(done,2500);signal.addEventListener('abort',stop,{once:true});
+        });
+        continue;
+      }
+      if(!r.ok||j.currency!==q.currency||j.stage!==expected)throw new Error(j.error||(r.status===202?'provider_timeout':'unavailable'));
+      return j;
+    }
   }
   async function loadSplit(){
     cancel();const id=generation;abort=new AbortController();const signal=abort.signal;
@@ -955,12 +968,23 @@ else (() => {
     const state={status:'loading',out,ret,pair:knownPair,reference:knownPair?null:PrimeTravelRank.selectionTotal({out,ret}),options:[]};
     split.offers=state;paint();window.scrollTo({top:0,behavior:'smooth'});
     try{
-      let pair=knownPair;try{if(!pair)pair=await findExactCombined(requestQuery,out,ret,signal);}catch(e){if(signal.aborted)throw e;}
+      // Reuse an exact combined token already available; otherwise pin the selected
+      // flights first, instead of walking multiple unrelated result pages.
+      let pair=knownPair||(sharedPreview?.pairs||[]).find(p=>PrimeTravelRank.roundTripBookingQuery(requestQuery,out,ret,p));
+      let quotes=null;
+      const available=j=>j?.options?.some(o=>o.referralStatus==='selected_offer'&&o.action?.kind==='selected_offer_redirect');
+      async function attempt(params){if(!params)return null;try{return await loadQuote(params,'booking',signal);}catch(e){if(signal.aborted)throw e;return null;}}
+      const initial=PrimeTravelRank.roundTripBookingQuery(requestQuery,out,ret,pair);
+      if(initial)quotes=await attempt(initial);
+      if(!available(quotes)){const fresh=await attempt(PrimeTravelRank.pinnedBookingQuery(requestQuery,out,ret));if(available(fresh)||!quotes)quotes=fresh;}
+      // If pinned retrieval fails, one bounded exact search can still recover an existing token.
+      if(!available(quotes)&&!initial){
+        try{pair=await findExactCombined(requestQuery,out,ret,signal);}catch(e){if(signal.aborted)throw e;}
+        const fresh=await attempt(PrimeTravelRank.roundTripBookingQuery(requestQuery,out,ret,pair));
+        if(available(fresh)||!quotes)quotes=fresh;
+      }
       if(id!==generation||split?.offers!==state)return;
-      state.pair=pair;
-      const bookingQuery=PrimeTravelRank.roundTripBookingQuery(requestQuery,out,ret,pair);
-      let quotes=null;if(bookingQuery)try{quotes=await loadQuote(bookingQuery,'booking',signal);}catch(e){if(signal.aborted)throw e;}
-      if(!quotes?.options?.some(o=>o.action)){const pinned=PrimeTravelRank.pinnedBookingQuery(requestQuery,out,ret);if(pinned)try{const fresh=await loadQuote(pinned,'booking',signal);if(fresh.options?.some(o=>o.action)||!quotes)quotes=fresh;}catch(e){if(signal.aborted)throw e;}}
+      state.pair=pair||null;
       if(id!==generation||split?.offers!==state)return;
       state.options=quotes?.options||[];
       state.status=state.options.some(o=>o.referralStatus==='selected_offer'&&o.action?.kind==='selected_offer_redirect')?'ready':'unavailable';

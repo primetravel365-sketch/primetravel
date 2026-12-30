@@ -1,4 +1,5 @@
 const {searchEnabled,reserveSearch}=require('../lib/production');
+const {createHmac,timingSafeEqual}=require('node:crypto');
 // Preview-only Google Flights via SerpApi. Never returns synthetic fares.
 const AIRPORT = /^[A-Z]{3}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -98,6 +99,25 @@ function normalize(data,q) {
   }).filter(f=>q.return_date&&!q.departure_token?f.departure_token:f.booking_token).sort((a,b)=>a.price-b.price);
   return {...base,stage:q.return_date&&!q.departure_token?'outbound':q.return_date?'return':'one-way',flights};
 }
+// A polling ticket is valid for the exact normalized query, not an arbitrary archive ID.
+const archiveId=v=>typeof v==='string'&&/^[a-f0-9]{24}$/i.test(v);
+const signature=(key,query,id,expires)=>createHmac('sha256',key).update(JSON.stringify(['flight-archive-v1',query,id,expires])).digest('hex');
+function makePollTicket(key,q,id,now=Date.now()){
+ if(!archiveId(id))return null;
+ const expires=now+120000;
+ return [id,expires,signature(key,q,id,expires)].join('.');
+}
+function readPollTicket(key,q,ticket,now=Date.now()){
+ if(typeof ticket!=='string'||ticket.length>130)return null;
+ const [id,e,mac,...rest]=ticket.split('.'),expires=Number(e);
+ if(rest.length||!archiveId(id)||!Number.isSafeInteger(expires)||expires<now||expires>now+120000||!/^[a-f0-9]{64}$/.test(mac||''))return null;
+ return timingSafeEqual(Buffer.from(mac,'hex'),Buffer.from(signature(key,q,id,expires),'hex'))?id:null;
+}
+function freshArchive(data,now=Date.now()){
+ const created=data.search_metadata?.created_at;
+ const time=typeof created==='string'?Date.parse(created):NaN;
+ return Number.isFinite(time)&&time<=now+30000&&time>=now-300000;
+}
 const handler=async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   if(req.method!=='GET')return res.status(405).json({error:'method_not_allowed'});
@@ -110,7 +130,12 @@ const handler=async(req,res)=>{
   // Report only coarse diagnostics: no token, request URL, itinerary or provider error text.
   const failure=(status,error,stage,upstreamStatus)=>{console.warn('[live-flights]',JSON.stringify({stage,error,...(Number.isInteger(upstreamStatus)?{upstreamStatus}:{})}));return res.status(status).json({error});};
   let phase='quota';
+  const poll=req.query?.poll_token;
+  const useAsync=Boolean(q.selected_flights_json);
+  if(poll!==undefined&&(!useAsync||!readPollTicket(key,q,poll)))return res.status(400).json({error:'invalid_poll'});
   try {
+    // Archive retrieval does not launch another search or consume the daily search reservation.
+    if(!poll){
     if(!await reserveSearch())return failure(429,'quota_paused',phase);
     const quota=await fetch('https://serpapi.com/account.json?'+new URLSearchParams({api_key:key}),{signal:AbortSignal.timeout(6000)});
     if(!quota.ok)return failure(503,'quota_unavailable',phase,quota.status);
@@ -118,17 +143,32 @@ const handler=async(req,res)=>{
     // Fail closed rather than exhaust the shared hotel/search plan. Not an atomic concurrency limit.
     const remaining=Number.isFinite(a.plan_searches_left)?a.plan_searches_left:a.total_searches_left;
     if(!Number.isFinite(remaining)||remaining<=15)return res.status(429).json({error:'quota_paused'});
+    }
     const p=new URLSearchParams({engine:'google_flights',api_key:key,departure_id:q.origin,arrival_id:q.destination,outbound_date:q.departure_date,type:q.return_date?'1':'2',currency:q.currency,hl:q.lang,gl:'ae',travel_class:q.cabin,adults:q.adults,children:q.children,infants_on_lap:q.infants});
     if(+q.bags>0)p.set('bags',q.bags);
     if(q.include_airlines||q.selected_carriers)p.set('include_airlines',q.include_airlines||q.selected_carriers);
     if(q.return_date)p.set('return_date',q.return_date);
     if(q.departure_token)p.set('departure_token',q.departure_token);
     if(q.booking_token){p.set('booking_token',q.booking_token);p.set('no_cache','true');}
-    if(q.selected_flights_json){p.set('selected_flights_json',q.selected_flights_json);p.set('no_cache','true');}
+    if(q.selected_flights_json){p.set('selected_flights_json',q.selected_flights_json);p.set('async','true');}
     phase='search';
-    const response=await fetch('https://serpapi.com/search.json?'+p,{signal:AbortSignal.timeout(25000)});
+    const archive=poll?readPollTicket(key,q,poll):null;
+    if(poll&&!archive)return res.status(400).json({error:'invalid_poll'});
+    const url=archive?'https://serpapi.com/searches/'+archive+'.json?'+new URLSearchParams({api_key:key}):'https://serpapi.com/search.json?'+p;
+    const response=await fetch(url,{signal:AbortSignal.timeout(useAsync?12000:25000)});
     if(!response.ok)return failure(response.status===429?429:502,response.status===429?'provider_rate_limited':'provider_unavailable',phase,response.status);
     const data=await response.json();
+    if(useAsync){
+      const status=data.search_metadata?.status;
+      if(['Queued','Processing'].includes(status)){
+        const ticket=poll||makePollTicket(key,q,data.search_metadata?.id);
+        if(!ticket||data.error)return failure(502,'provider_unavailable',phase);
+        return res.status(202).json({stage:'waiting',currency:q.currency,poll_token:ticket,retry_after_ms:2500});
+      }
+      if(status!=='Success'||data.error)return failure(502,'provider_unavailable',phase);
+      // async cannot be combined with no_cache, so never show a stale cached archive as a fresh quote.
+      if(!freshArchive(data))return failure(502,'provider_stale',phase);
+    }
     if(data.search_parameters?.currency && data.search_parameters.currency!==q.currency)return failure(502,'provider_currency_mismatch',phase);
     const echo=data.search_parameters||{};
     if([['adults','adults'],['children','children'],['infants_on_lap','infants']].some(([k,v])=>echo[k]!=null && Number(echo[k])!==Number(q[v])))return failure(502,'provider_passengers_mismatch',phase);
@@ -143,3 +183,6 @@ module.exports.safeAction=safeAction;
 module.exports.safeLogo=safeLogo;
 
 module.exports.baggageInfo=baggageInfo;
+module.exports.makePollTicket=makePollTicket;
+module.exports.readPollTicket=readPollTicket;
+module.exports.freshArchive=freshArchive;

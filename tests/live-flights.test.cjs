@@ -116,3 +116,40 @@ test('pinned exact selection accepts only matching route and echo; rejects mixed
  assert.equal(normalize({booking_options:[offer]},query).options.length,0);
  assert.equal(normalize({search_parameters:{selected_flights_json:selected},booking_options:[offer,{...offer,separate_tickets:true}]},query).options.length,1);
 });
+
+test('pinned archive tickets are short-lived, bound to the exact query and reject tampering',()=>{
+ const {makePollTicket,readPollTicket,freshArchive}=handler;
+ const key='test-key',id='1234567890abcdef12345678',now=Date.parse('2026-12-30T10:00:00Z');
+ const ticket=makePollTicket(key,q,id,now);
+ assert.equal(readPollTicket(key,q,ticket,now+1000),id);
+ assert.equal(readPollTicket(key,{...q,adults:'3'},ticket,now),null);
+ assert.equal(readPollTicket(key,q,ticket,now+120001),null);
+ assert.equal(readPollTicket(key,q,ticket.slice(0,-1)+(ticket.endsWith('0')?'1':'0'),now),null);
+ assert.equal(makePollTicket(key,q,'../account',now),null);
+ assert.equal(freshArchive({search_metadata:{created_at:'2026-12-30 09:59:58 UTC'}},now),true);
+ assert.equal(freshArchive({search_metadata:{created_at:'2026-12-30 09:00:00 UTC'}},now),false);
+ assert.equal(freshArchive({},now),false);
+});
+test('async pinned search polls the same job and only returns verified fresh booking offers',async()=>{
+ const before=global.fetch,env={VERCEL_ENV:process.env.VERCEL_ENV,LIVE_FLIGHTS_ENABLED:process.env.LIVE_FLIGHTS_ENABLED,SERPAPI_KEY:process.env.SERPAPI_KEY};
+ Object.assign(process.env,{VERCEL_ENV:'preview',LIVE_FLIGHTS_ENABLED:'true',SERPAPI_KEY:'test-key'});
+ const d=offset=>new Date(Date.now()+offset*86400000).toISOString().slice(0,10);
+ const params={...q,departure_date:d(30),return_date:d(40)};
+ const pin={outbound:[{flight_number:'MS123',departure_id:'DXB',arrival_id:'CAI',date:params.departure_date}],return:[{flight_number:'MS456',departure_id:'CAI',arrival_id:'DXB',date:params.return_date}]};
+ params.selected_flights_json=JSON.stringify(pin);
+ const calls=[],id='1234567890abcdef12345678';
+ global.fetch=async raw=>{
+  const u=new URL(raw);calls.push(u.pathname);
+  if(u.pathname==='/account.json')return {ok:true,json:async()=>({plan_searches_left:99})};
+  if(u.pathname==='/search.json'){assert.equal(u.searchParams.get('async'),'true');assert.equal(u.searchParams.has('no_cache'),false);return {ok:true,json:async()=>({search_metadata:{id,status:'Queued'}})};}
+  assert.equal(u.pathname,'/searches/'+id+'.json');
+  return {ok:true,json:async()=>({search_metadata:{id,status:'Success',created_at:new Date().toISOString()},search_parameters:{selected_flights_json:pin,currency:'AED',adults:2,children:1,infants_on_lap:0},booking_options:[{together:{book_with:'Airline',price:1000,booking_request:{url:'https://www.google.com/travel/clk/f',post_data:'a=b'}}}]})};
+ };
+ async function req(query){let status,body;await handler({method:'GET',query},{setHeader(){},status(v){status=v;return this},json(v){body=v;return this}});return {status,body};}
+ try{
+  const a=await req(params);assert.equal(a.status,202);assert.equal(a.body.stage,'waiting');
+  const bad=await req({...params,adults:'3',poll_token:a.body.poll_token});assert.equal(bad.status,400);
+  const b=await req({...params,poll_token:a.body.poll_token});assert.equal(b.status,200);assert.equal(b.body.options[0].price,1000);
+  assert.deepEqual(calls,['/account.json','/search.json','/searches/'+id+'.json']);
+ }finally{global.fetch=before;for(const [k,v] of Object.entries(env))if(v===undefined)delete process.env[k];else process.env[k]=v;}
+});
