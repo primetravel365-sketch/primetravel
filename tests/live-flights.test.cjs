@@ -90,3 +90,12 @@ test('explicit included checked weight only, no paid or uncertain weight',()=>{
  for(const lines of [['1st checked bag: 187 (23 kg)'],['No free checked bags (23 kg)'],['1 free checked bag (23 kg)','1 free checked bag (30 kg)'],['1 free checked bag','1 free checked bag (23 kg)'],['1 free checked bag (23 kg) if eligible']])assert.equal(baggageInfo(lines).checkedKg,undefined);
  assert.equal(baggageInfo(['1st checked bag: 187 (23 kg)']).checkedIncluded,false);
 });
+
+test('Qatar-only supplemental searches are restricted to one-way QR and use actual Qatar quotes',()=>{
+ const one={...q,return_date:'',include_airlines:'QR'};
+ assert.equal(validate(one,'2026-12-26').include_airlines,'QR');
+ for(const extra of [{include_airlines:'QR,MS'},{include_airlines:'XX'},{return_date:'2027-01-26'},{booking_token:'abc'}])assert.equal(validate({...one,...extra},'2026-12-26'),null);
+ const result=normalize({best_flights:[{price:200,flights:[s],booking_token:'x'},{price:400,flights:[{...s,airline:'الخطوط الجوية القطرية',flight_number:'QR 123'}],booking_token:'y'}]},one);
+ assert.equal(result.flights.length,1);assert.equal(result.flights[0].price,400);
+ assert.deepEqual(normalize({},one).flights,[]);
+});
