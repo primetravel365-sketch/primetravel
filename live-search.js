@@ -657,7 +657,7 @@ else (() => {
   }
   async function loadSplit(){
     cancel();const id=generation;abort=new AbortController();const signal=abort.signal;
-    split={state:'loading',out:[],ret:[],selected:{out:null,ret:null},errors:{},offers:null};paint();
+    split={state:'loading',out:[],ret:[],selected:{out:null,ret:null},errors:{},offers:null,qatar:{}};paint();
     // Sequential requests respect the existing provider quota check.
     for(const kind of ['out','ret']){
       try{const j=await loadQuote(legQuery(kind),'one-way',signal);if(id!==generation)return;split[kind]=j.flights||[];}
@@ -757,6 +757,35 @@ else (() => {
     const fare=node('div',null,'pt-compare-fare');if(shared===true)fare.append(node('small',label('ضمن سعر التذكرة','Included in ticket')));else fare.append(node('small',label('سعر الاتجاه المرجعي','Reference leg fare')),node('strong',money(f.price)),node('small',perPerson(f.price)));
     row.append(carrier,route,fare);return row;
   }
+  const isQatar=f=>f.segments.some(s=>pending.carrierInfo(s.airline).key==='qatarairways'||/^QR\s?\d/i.test(s.number||''));
+  async function searchQatar(kind){
+    const state=split,q=query,id=generation,signal=abort?.signal;
+    if(!state||state.state!=='ready'||state.qatar[kind]==='loading')return;
+    state.qatar[kind]='loading';paint();
+    try{
+      const j=await loadQuote({...legQuery(kind),include_airlines:'QR'},'one-way',signal);
+      if(id!==generation||split!==state||query!==q){if(split===state&&query===q)state.qatar[kind]='error';return;}
+      const known=new Set(state[kind].map(legKey).filter(Boolean));
+      const extra=(j.flights||[]).filter(isQatar).filter(f=>{const key=legKey(f);if(key&&known.has(key))return false;if(key)known.add(key);return true;});
+      state[kind].push(...extra);
+      state.qatar[kind]=state[kind].some(isQatar)?'found':'empty';
+      if(extra.length)setupFlightFilters([...state.out,...state.ret],true);
+    }catch(e){if(split!==state||query!==q)return;state.qatar[kind]='error';if(id!==generation)return;}
+    paint();
+  }
+  function qatarChoice(col,kind){
+    if(split[kind].some(isQatar))return;
+    const status=split.qatar[kind],row=node('div',null,'pt-compare-info');
+    row.append(node('b',label('الخطوط الجوية القطرية','Qatar Airways')));
+    if(status==='empty')row.append(node('small',label('لم يُرجع المصدر عرضًا لهذه التواريخ.','No fare returned for these dates.'),'pt-live-note'));
+    else{
+      const b=btn(status==='loading'?label('جارٍ البحث عن القطرية…','Searching Qatar Airways…'):status==='error'?label('إعادة البحث عن القطرية','Retry Qatar Airways'):label('بحث عن رحلات القطرية','Search Qatar Airways'),()=>searchQatar(kind));
+      b.className='btn btn-ghost';b.disabled=status==='loading';row.append(b);
+    }
+    const link=node('a',label('الموقع الرسمي','Official website'),'btn btn-ghost');
+    link.href=pending.carrierInfo('Qatar Airways').url;link.target='_blank';link.rel='noopener noreferrer';link.addEventListener('click',()=>trackClick('Qatar Airways',0,'airline'));row.append(link);
+    col.append(row);
+  }
   function renderCarrierChoices(container,lists){
     const section=node('section',null,'pt-carrier-overview');
     section.setAttribute('aria-label',label('أرخص رحلة لكل شركة طيران','Lowest fare by airline'));
@@ -777,7 +806,7 @@ else (() => {
         const names=node('span',null,'pt-carrier-name');names.append(node('b',selectionName(f)),node('small',timeText(a.depart)+' → '+timeText(b.arrive)+' · '+(f.segments.length===1?label('مباشرة','Nonstop'):(f.segments.length-1)+' '+label('توقف','stop(s)'))));
         const fare=node('span',null,'pt-carrier-fare');fare.append(node('strong',money(f.price)),node('small',perPerson(f.price)));row.append(names,fare);col.append(row);
       }
-      columns.append(col);
+      qatarChoice(col,kind);columns.append(col);
     }
     section.append(columns);container.append(section);
   }
@@ -793,7 +822,7 @@ else (() => {
     if(lists.out.length||lists.ret.length||split.selected.out||split.selected.ret){
       const selected=node('section',null,'pt-manual-selection');selected.setAttribute('aria-label',label('ملخص رحلتك المختارة','Selected itinerary'));selected.setAttribute('aria-live','polite');container.append(selected);paintManualSelection(selected);
     }
-    if(lists.out.length||lists.ret.length)renderCarrierChoices(container,lists);
+    renderCarrierChoices(container,lists);
     if(!pairs.length){container.append(node('p',label('لا توجد تركيبات مطابقة. غيّر الفلاتر أو اختر كل اتجاه على حدة.','No matching combinations. Adjust filters or choose each direction separately.'),'pt-live-status'));if(Object.keys(split.errors).length)container.append(btn(label('إعادة البحث','Try again'),loadSplit));appendPending(container,'flight');return;}
     for(const pair of pairs.slice(0,pairLimit)){
       const card=node('article',null,'pt-compare-card');card.tabIndex=-1;const body=node('div',null,'pt-compare-body'),head=node('div',null,'pt-compare-card-head');
@@ -865,7 +894,7 @@ else (() => {
         card.append(legSummary(f,kind));
         const action=btn(split.selected[kind]===f?label('تم الاختيار ✓','Selected ✓'):label('اختيار','Select'),()=>{split.selected[kind]=f;if(kind==='out')builderDirection='ret';exactCtrl?.abort();exactQuote=null;paint();});
         action.setAttribute('aria-pressed',String(split.selected[kind]===f));action.className='btn '+(split.selected[kind]===f?'btn-primary':'btn-ghost');card.append(action);col.append(card);
-      }columns.append(col);
+      }qatarChoice(col,kind);columns.append(col);
     }
     root.append(columns);if(Object.keys(split.errors).length)root.append(btn(label('إعادة المحاولة','Try again'),loadSplit));appendPending(root,'flight');
   }
@@ -944,15 +973,18 @@ else (() => {
     container.append(node('small',label('تفتح جهة الحجز في علامة تبويب جديدة. يمكنك العودة هنا دون فقدان اختياراتك.','The booking site opens in a new tab; return here without losing your selection.'),'pt-live-note'));
   }
   function checked(selector){return [...document.querySelectorAll(selector+':checked')].map(e=>e.value);}
-  function setupFlightFilters(flights){
+  function setupFlightFilters(flights,preserve=false){
+    const selectedNames=preserve?checked('.fAirline'):[];
+    const stops=preserve?checked('.fStops'):null,times=preserve?checked('.fTime'):null;
+    const prior={};for(const id of ['priceRange','durRange']){const r=$(id);prior[id]=Number(r.value)<Number(r.max)?r.value:null;}
     $('priceRange').closest('details').hidden=false;
     if(airlineSearch)airlineSearch.value='';
     const names=[...new Set(flights.flatMap(f=>f.segments.map(s=>s.airline)).filter(Boolean))].sort();
     $('airlineFilters').replaceChildren();
-    for(const name of names){const l=node('label',null,'filter-opt'),c=node('input');c.type='checkbox';c.className='fAirline';c.value=name;c.onchange=()=>{pairLimit=12;paint();};l.append(c,node('span',displayCarrier(name)));$('airlineFilters').append(l);}
-    document.querySelectorAll('.fStops,.fTime').forEach(c=>{c.checked=true;c.onchange=()=>{pairLimit=12;syncStopMode();paint();};});syncStopMode();
+    for(const name of names){const l=node('label',null,'filter-opt'),c=node('input');c.type='checkbox';c.className='fAirline';c.value=name;c.checked=selectedNames.includes(name);c.onchange=()=>{pairLimit=12;paint();};l.append(c,node('span',displayCarrier(name)));$('airlineFilters').append(l);}
+    document.querySelectorAll('.fStops,.fTime').forEach(c=>{c.checked=!preserve||(c.classList.contains('fStops')?stops:times).includes(c.value);c.onchange=()=>{pairLimit=12;syncStopMode();paint();};});syncStopMode();
     $('fSameAirline').checked=false;$('fSameAirline').onchange=paint;
-    for(const [id,max] of [['priceRange',Math.max(1,...flights.map(f=>Math.ceil(f.price)))],['durRange',Math.max(1,...flights.map(f=>Math.ceil((f.duration||0)/60)))]]){const r=$(id);r.min=0;r.max=max;r.step=1;r.value=max;r.oninput=paint;}
+    for(const [id,max] of [['priceRange',Math.max(1,...flights.map(f=>Math.ceil(f.price)))],['durRange',Math.max(1,...flights.map(f=>Math.ceil((f.duration||0)/60)))]]){const r=$(id);r.min=0;r.max=max;r.step=1;r.value=preserve&&prior[id]!=null?Math.min(max,Number(prior[id])):max;r.oninput=paint;}
   }
   function syncSortTabs(){flightTabs.querySelectorAll('.sort-tab').forEach(b=>{const active=b.dataset.sort===sort;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});}
   flightTabs.prepend(flightTabs.querySelector('[data-sort="cheapest"]'));syncSortTabs();
