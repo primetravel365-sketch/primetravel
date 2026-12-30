@@ -15,3 +15,11 @@ test('referral event has no price, commission, booking ID, or personal data',()=
  assert.equal(track.parse({id,partner:'<script>',source:'airline'}),null);
  assert.equal(track.parse({id,partner:'Etihad Airways',source:'booking'}),null);
 });
+
+test('known airline aliases use one canonical partner and remain clicks, not bookings',()=>{
+ const id='12345678-1234-4123-8123-123456789abc';
+ for(const partner of ['Qatar Airways','الخطوط الجوية القطرية','QR'])assert.deepEqual(track.parse({id,partner,source:'agent'}),{p_id:id,p_partner:'Qatar Airways',p_source:'airline'});
+ assert.deepEqual(track.parse({id,partner:'مصر للطيران',source:'airline'}),{p_id:id,p_partner:'EgyptAir',p_source:'airline'});
+ assert.deepEqual(track.parse({id,partner:'العربية للطيران',source:'flight'}),{p_id:id,p_partner:'Air Arabia',p_source:'airline'});
+ assert.deepEqual(track.parse({id,partner:'MyTrip',source:'agent'}),{p_id:id,p_partner:'MyTrip',p_source:'agent'});
+});
