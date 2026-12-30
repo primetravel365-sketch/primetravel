@@ -7,13 +7,14 @@ const LANGS = new Set(['ar','en','tr','fr','ur']);
 const tok = v => typeof v === 'string' && v.length <= 12000 && /^[A-Za-z0-9_+=/.-]+$/.test(v);
 function validate(q, today = new Date().toISOString().slice(0,10)) {
   const validDate = v => typeof v==='string' && DATE.test(v) && !isNaN(Date.parse(v+'T00:00:00Z')) && new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
-  const {origin,destination,departure_date,return_date='',currency='AED',lang='ar',cabin='1',adults='1',children='0',infants='0',bags='0',departure_token='',booking_token=''} = q;
+  const {origin,destination,departure_date,return_date='',currency='AED',lang='ar',cabin='1',adults='1',children='0',infants='0',bags='0',departure_token='',booking_token='',include_airlines=''} = q;
   if(!AIRPORT.test(origin||'') || !AIRPORT.test(destination||'') || origin===destination || !validDate(departure_date) || departure_date<today || (return_date && (!validDate(return_date)||return_date<departure_date))) return null;
   if(!CURRENCIES.has(currency)||!LANGS.has(lang)||!['1','2','3','4'].includes(cabin)) return null;
   if(![adults,children,infants].every(x=>typeof x==='string'&&/^[0-9]$/.test(x))||+adults<1||+infants>+adults||+adults + +children + +infants>9) return null;
   if(typeof bags!=='string'||! /^[0-9]$/.test(bags)||+bags>+adults + +children)return null;
   if((departure_token && (!return_date||!tok(departure_token)))||(booking_token&&!tok(booking_token))||(departure_token&&booking_token))return null;
-  return {origin,destination,departure_date,return_date,currency,lang,cabin,adults,children,infants,bags,departure_token,booking_token};
+  if(include_airlines!==''&&(include_airlines!=='QR'||return_date||departure_token||booking_token))return null;
+  return {origin,destination,departure_date,return_date,currency,lang,cabin,adults,children,infants,bags,departure_token,booking_token,include_airlines};
 }
 function safeAction(r) {
   if(!r || typeof r.url!=='string') return null;
@@ -68,6 +69,7 @@ function normalize(data,q) {
     if(!Number.isFinite(f.price)||f.price<=0||!Array.isArray(f.flights)||!f.flights.length)return [];
     const segments=f.flights.map(s=>({airline:s.airline||'',logo:safeLogo(s.airline_logo),number:s.flight_number||'',from:s.departure_airport?.id||'',to:s.arrival_airport?.id||'',depart:s.departure_airport?.time||'',arrive:s.arrival_airport?.time||'',minutes:Number.isFinite(s.duration)?s.duration:null}));
     if(segments.some(s=>!s.from||!s.to||!s.depart||!s.arrive))return [];
+    if(q.include_airlines==='QR'&&!segments.some(s=>/^QR\s?\d/i.test(s.number)||/^(?:Qatar Airways(?: Q\.C\.S\.C\.)?|Qatar|QR|القطرية|الخطوط القطرية|الخطوط الجوية القطرية|قطر للطيران|الطيران القطري)$/i.test(s.airline.trim())))return [];
     const start=q.departure_token?q.destination:q.origin, end=q.departure_token?q.origin:q.destination;
     if(segments[0].from!==start||segments.at(-1).to!==end)return [];
     return [{price:f.price,baggage:baggageInfo(f.baggage_prices),duration:Number.isFinite(f.total_duration)?f.total_duration:null,segments,departure_token:tok(f.departure_token)?f.departure_token:'',booking_token:tok(f.booking_token)?f.booking_token:''}];
@@ -96,6 +98,7 @@ const handler=async(req,res)=>{
     if(!Number.isFinite(remaining)||remaining<=15)return res.status(429).json({error:'quota_paused'});
     const p=new URLSearchParams({engine:'google_flights',api_key:key,departure_id:q.origin,arrival_id:q.destination,outbound_date:q.departure_date,type:q.return_date?'1':'2',currency:q.currency,hl:q.lang,gl:'ae',travel_class:q.cabin,adults:q.adults,children:q.children,infants_on_lap:q.infants});
     if(+q.bags>0)p.set('bags',q.bags);
+    if(q.include_airlines)p.set('include_airlines',q.include_airlines);
     if(q.return_date)p.set('return_date',q.return_date);
     if(q.departure_token)p.set('departure_token',q.departure_token);
     if(q.booking_token){p.set('booking_token',q.booking_token);p.set('no_cache','true');}
