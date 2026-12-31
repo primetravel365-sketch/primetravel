@@ -12,5 +12,12 @@ test('all partner list preserves unmatched names with no invented last review',(
 });
 test('unavailable reports are not represented as fake zero; actual database zero accepted',()=>{
  assert.throws(()=>ledger.report(null));
- assert.equal(ledger.report({clicks:0,bookings:0,partners:[],coverage:[],amounts:[],recentClicks:[],transactions:[]}).clicks,0);
+ assert.equal(ledger.report({clicks:0,legacyClickRows:27,bookings:0,partners:[],coverage:[],amounts:[],recentClicks:[],transactions:[]}).clicks,0);
+});
+
+test('legacy rows remain separate from new referral counts',()=>{
+ const r={clicks:0,legacyClickRows:27,bookings:0,partners:[],coverage:[],amounts:[],recentClicks:[],transactions:[]};
+ assert.equal(ledger.report(r).clicks,0); assert.equal(ledger.report(r).legacyClickRows,27);
+ assert.throws(()=>ledger.report({...r,legacyClickRows:undefined}));
+ assert.throws(()=>ledger.report({...r,legacyClickRows:-1}));
 });
