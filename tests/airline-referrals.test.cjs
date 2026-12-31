@@ -52,3 +52,10 @@ test('priority read fails closed and selects only verified names',async()=>{
  const result=await verifiedNames(async url=>{const p=new URL(url).searchParams;assert.equal(p.get('attribution_verified'),'eq.true');assert.equal(p.get('selected_offer_approved'),'eq.true');assert.equal(p.get('select'),'name');return {ok:true,json:async()=>[{name:'MyTrip'},{name:'MyTrip'}]};},'test');
  assert.deepEqual(result,['MyTrip']);
 });
+
+test('verified EaseMyTrip public search keeps UAE currency, route, dates and party without affiliate attribution',()=>{
+ const {easeTestLink}=require('../pending-referrals.js');
+ const q={origin:'AUH',destination:'CAI',departure_date:'2027-07-04',return_date:'2027-09-01',adults:'2',children:'0',infants:'0',cabin:'1'};
+ const u=new URL(easeTestLink(q));
+ assert.equal(u.origin,'https://www.easemytrip.ae');assert.equal(u.searchParams.get('CCODE'),'AE');assert.equal(u.searchParams.get('curr'),'AED');assert.equal(u.searchParams.get('srch'),'AUH--|CAI--|04/07/2027-01/09/2027');assert.equal(u.searchParams.get('px'),'2-0-0');assert.equal(u.searchParams.get('affiliate_id'),null);assert.equal(easeTestLink({...q,adults:'3'}),null);
+});
