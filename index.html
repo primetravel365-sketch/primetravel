@@ -5170,9 +5170,8 @@ const USERS = {
 let currentUser = null;
 
 /* ===== Tracking & Commissions (merged from ai_global_travel_v11 admin dashboard) =====
-   In-memory only (no localStorage — that fails inside the Claude.ai artifact/preview sandbox and this file
-   may be viewed there as well as in a real browser). Data resets on page reload; wire to a real backend DB
-   once the site has one. Seeded with realistic starting numbers so the dashboard isn't empty on first load. */
+   Reports are loaded only from the authenticated Supabase Edge Function.
+   No synthetic clicks, bookings, or commission amounts are displayed. */
 let trackingClicks = [];   // {id, partner, price, currency, time, status} — loaded live from Supabase, starts empty/real
 let trackingCommissions = []; // {id, clickId, partner, amount, status, time} — same
 let userStats = null; // {total, dau, mau} — loaded live from the "profiles" table (see loadUserStatsFromSupabase)
@@ -5947,9 +5946,9 @@ function ledgerUnavailable(){return '<p>لم يتم الاتصال بسجل ال
 function ledgerStatus(){return affiliateReport?.coverage?.length?'آخر مزامنة موثقة: '+affiliateReport.coverage.map(x=>ledgerEsc(x.network)+' '+ledgerEsc(x.synced_at)).join(' · '):'لم تتم مزامنة تقارير الشبكات بعد؛ الأصفار لا تمثل إجمالي حسابات الشركاء.';}
 function ledgerTable(headers,rows){return '<div style="overflow-x:auto"><table class="data"><thead><tr>'+headers.map(h=>'<th>'+ledgerEsc(h)+'</th>').join('')+'</tr></thead><tbody>'+ (rows.length?rows.map(r=>'<tr>'+r.map(v=>'<td>'+ledgerEsc(v)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+headers.length+'">لا توجد سجلات في المصدر المتصل</td></tr>')+'</tbody></table></div>';}
 function commOverviewHTML(){if(!affiliateReport)return ledgerUnavailable();const r=affiliateReport;
-return '<div class="stat-grid"><div class="stat-card"><div class="lbl">محاولات الإحالة المسجلة في قاعدة الموقع</div><div class="val">'+r.clicks+'</div></div><div class="stat-card"><div class="lbl">الحجوزات المقبولة في التقارير المستوردة</div><div class="val">'+r.bookings+'</div></div></div><p>'+ledgerStatus()+'</p>'+ledgerTable(['الشريك','النقرات المسجلة'],(r.clicksByPartner||[]).map(x=>[x.partner_name,x.clicks]))+commCommissionsHTML();}
+return '<div class="stat-grid"><div class="stat-card"><div class="lbl">محاولات الإحالة في النظام الجديد</div><div class="val">'+r.clicks+'</div></div><div class="stat-card"><div class="lbl">سجلات النقرات السابقة (غير متحقق منها)</div><div class="val">'+r.legacyClickRows+'</div></div><div class="stat-card"><div class="lbl">الحجوزات المقبولة في التقارير المستوردة</div><div class="val">'+r.bookings+'</div></div></div><p>'+ledgerStatus()+'</p>'+ledgerTable(['الشريك','النقرات المسجلة'],(r.clicksByPartner||[]).map(x=>[x.partner_name,x.clicks]))+commCommissionsHTML();}
 function commUsageHTML(){return userStats?ledgerTable(['الحسابات','نشط خلال 24 ساعة','نشط خلال 30 يومًا'],[[userStats.total,userStats.dau,userStats.mau]]):ledgerUnavailable();}
-function commClicksHTML(){return affiliateReport?'<p>آخر 100 سجل؛ ليست دليلاً على إتمام الحجز أو تسجيل النقرة لدى الشريك.</p>'+ledgerTable(['الوقت','الشريك','السعر عند النقر','المعرف'],affiliateReport.recentClicks.map(r=>[r.created_at,r.partner_name,r.price==null||!r.currency?'—':r.price+' '+r.currency,r.id])):ledgerUnavailable();}
+function commClicksHTML(){return affiliateReport?'<p>آخر 100 محاولة إحالة من النظام الجديد؛ السجلات السابقة منفصلة، وليست هذه المحاولات دليلاً على إتمام الحجز أو تسجيل النقرة لدى الشريك.</p>'+ledgerTable(['الوقت','الشريك','السعر عند النقر','المعرف'],affiliateReport.recentClicks.map(r=>[r.created_at,r.partner_name,r.price==null||!r.currency?'—':r.price+' '+r.currency,r.id])):ledgerUnavailable();}
 function commBookingsHTML(){
  if(!affiliateReport)return ledgerUnavailable();
  return '<h3>الحجوزات المعتمدة لدى الشركاء</h3><p>'+ledgerStatus()+'</p>'+ledgerTable(['الشبكة','المرجع','الشريك','الحالة','المبلغ','العملة'],affiliateReport.transactions.filter(r=>r.transaction_type==='booking'&&['approved','paid'].includes(r.status)).map(r=>[r.network,r.transaction_id,r.partner_name,r.status,r.amount,r.currency]))+'<h3>حجوزات مُبلّغ عنها — للاختبار والمتابعة</h3><p>منفصلة عن تقارير الشركاء ولا تدخل في إجمالي الحجوزات المعتمدة أو العمولات أو النقرات.</p>'+ledgerTable(['الشريك','تاريخ الإبلاغ','المصدر','الحالة'],(affiliateReport.reportedBookings||[]).map(r=>[r.partner_name,r.reported_on,r.source,'إفادة صاحب الموقع — دون إسناد عمولة']));
