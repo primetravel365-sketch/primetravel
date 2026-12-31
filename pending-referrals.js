@@ -34,11 +34,11 @@
     return getPartners(kind).filter(p=>!seen.has(canonical(p.name)));
   }
   function match(kind,name){return getPartners(kind).find(p=>canonical(p.name)===canonical(name));}
-  // Exact public URL observed through the provider's own search form on 28 Dec 2026.
+  // Exact UAE public search URL verified on 31 Dec 2026.
   // Not documented as an affiliate interface; never fabricate tracking or other itineraries.
   function easeTestLink(q){
     if(!q || q.origin!=='AUH'||q.destination!=='CAI'||q.departure_date!=='2027-07-04'||q.return_date!=='2027-09-01'||q.adults!=='2'||q.children!=='0'||q.infants!=='0'||q.cabin!=='1')return null;
-    return 'https://www.easemytrip.ae/flight-search/listing?srch=AUH-Abu%20Dhabi-United%20Arab%20Emirates%7CCAI-Cairo-Egypt%7C04%2F07%2F2027-01%2F09%2F2027&px=2-0-0&cbn=0&ar=undefined&isow=false&lang=en-us&CouponCode=&isFml=false&IsDoubleSeat=false&CCODE=IN&curr=INR&apptype=B2C';
+    return 'https://www.easemytrip.ae/flight-search/listing?srch=AUH--%7CCAI--%7C04%2F07%2F2027-01%2F09%2F2027&px=2-0-0&cbn=0&ar=undefined&isow=false&isdm=false&lang=en-us&IsDoubleSeat=false&CCODE=AE&curr=AED&apptype=B2C';
   }
   // Curated official booking destinations, never inferred from a carrier name.
   // These are public airline pages, not selected-offer links or affiliate links.
