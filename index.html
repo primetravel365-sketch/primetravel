@@ -3814,14 +3814,14 @@ const PARTNERS = [
 
     urlFn:(fromIata,toIata,dep,ret,pax=paxState)=>{
       const fallback='https://www.easemytrip.ae/flights/';
-      const places={AUH:'AUH-Abu Dhabi-United Arab Emirates',CAI:'CAI-Cairo-Egypt'};
+      const places={AUH:'AUH--',CAI:'CAI--'};
       const from=places[String(fromIata||'').toUpperCase()], to=places[String(toIata||'').toUpperCase()];
       const date=iso=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||'')) return ''; const [y,m,d]=iso.split('-'); return d+'/'+m+'/'+y;};
       const d=date(dep), r=date(ret);
       if(!from||!to||!d||!r||from===to||ret<dep) return fallback;
       const px=[pax.adults,pax.children,pax.infants].map(Number);
       if(px.some(n=>!Number.isInteger(n)||n<0||n>9)||px[0]<1||px[0]+px[1]+px[2]>9||px[2]>px[0]) return fallback;
-      return 'https://www.easemytrip.ae/flight-search/listing?srch='+encodeURIComponent(from+'|'+to+'|'+d+'-'+r)+'&px='+px.join('-')+'&cbn=0&ar=undefined&isow=false&lang=en-us&CouponCode=&isFml=false&IsDoubleSeat=false&CCODE=IN&curr=INR&apptype=B2C';
+      return 'https://www.easemytrip.ae/flight-search/listing?srch='+encodeURIComponent(from+'|'+to+'|'+d+'-'+r)+'&px='+px.join('-')+'&cbn=0&ar=undefined&isow=false&isdm=false&lang=en-us&IsDoubleSeat=false&CCODE=AE&curr=AED&apptype=B2C';
     }},
 ];
 
