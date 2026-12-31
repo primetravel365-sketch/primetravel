@@ -9,7 +9,7 @@ function groups(records,registry=[]){
  return {approved:rows.filter(approved),other:rows.filter(r=>!approved(r)),ready:rows.filter(ready),all:rows};
 }
 function report(value){
- if(!value||!Number.isSafeInteger(value.clicks)||value.clicks<0||!Number.isSafeInteger(value.bookings)||value.bookings<0||!Array.isArray(value.partners)||!Array.isArray(value.coverage)||!Array.isArray(value.amounts)||!Array.isArray(value.recentClicks)||!Array.isArray(value.transactions))throw Error('Invalid report');
+ if(!value||!Number.isSafeInteger(value.clicks)||value.clicks<0||!Number.isSafeInteger(value.bookings)||value.bookings<0||!Number.isSafeInteger(value.legacyClickRows)||value.legacyClickRows<0||!Array.isArray(value.partners)||!Array.isArray(value.coverage)||!Array.isArray(value.amounts)||!Array.isArray(value.recentClicks)||!Array.isArray(value.transactions))throw Error('Invalid report');
  return value;
 }
 return {groups,ready,report};
